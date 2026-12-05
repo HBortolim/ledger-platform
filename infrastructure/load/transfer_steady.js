@@ -5,6 +5,7 @@ import { createPool, transfer, reconcile, invariantViolations, envInt, envStr } 
 
 export const options = {
   setupTimeout: '300s',
+  teardownTimeout: '60s',
   scenarios: {
     steady: {
       executor: 'constant-arrival-rate',
@@ -18,6 +19,7 @@ export const options = {
   thresholds: {
     'http_req_duration{endpoint:transfer}': ['p(95)<200', 'p(99)<500'],
     'http_req_failed{endpoint:transfer}': ['rate<0.001'],
+    'checks{endpoint:transfer}': ['rate>0.999'], // a 200 where 201 is expected passes http_req_failed but fails this
     // If k6 runs out of VUs it silently sends LESS than the target rate; this makes that a failure.
     dropped_iterations: ['count==0'],
     invariant_violations: ['count==0'],

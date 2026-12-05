@@ -4,7 +4,7 @@
 // `make up` stack and against a deployment: BASE_URL, USER_TOKEN, ADMIN_TOKEN, and optionally
 // LEDGER_URL (the Ledger Service's internal admin API, used for the end-of-run invariant check).
 import http from 'k6/http';
-import { check, fail } from 'k6';
+import { check, fail, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
 
 export const invariantViolations = new Counter('invariant_violations');
@@ -79,7 +79,7 @@ export function transfer(wallets) {
 // each check that is not clean. Only the checks that hold at any instant are counted: the
 // invariant scan and the money supply are single-snapshot, whereas projection drift ignores
 // wallets that moved in the last 10 s, and a run ends with traffic still settling. A pass already
-// running answers 409 and is retried.
+// running answers 409 and is retried, one second apart (teardownTimeout allows for it).
 export function reconcile() {
   if (!config.ledgerUrl) {
     console.warn('LEDGER_URL not set: skipping the end-of-run invariant check');
@@ -90,6 +90,7 @@ export function reconcile() {
   for (let attempt = 0; attempt < 10; attempt++) {
     res = http.post(`${config.ledgerUrl}/admin/reconciliation/run`, null, { tags: { endpoint: 'reconcile' } });
     if (res.status !== 409) break;
+    sleep(1); // let the running pass finish instead of burning the retries back to back
   }
   if (res.status !== 200) {
     console.error(`reconciliation returned ${res.status}: ${res.body}`);

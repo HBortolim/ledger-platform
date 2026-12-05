@@ -60,12 +60,12 @@ else
   env_flags+=(-e "BASE_URL=${BASE_URL}")
   [ -n "${LEDGER_URL:-}" ] && env_flags+=(-e "LEDGER_URL=${LEDGER_URL}")
   run=(docker run --rm -i
-    -v "$PWD/infrastructure/load:/scripts:ro" -v "${results_dir}:/results" grafana/k6:1.3.0)
+    -v "$PWD/infrastructure/load:/scripts:ro" -v "${results_dir}:/results" grafana/k6:2.4.0)
 fi
 
 echo ">> ${profile} (${mode}) -> ${out}.{txt,json}"
 set +e
-"${run[@]}" run "${env_flags[@]}" --summary-export="/results/${profile}-${stamp}.json" "$script" 2>&1 | tee "${out}.txt"
+"${run[@]}" run "${env_flags[@]}" --new-machine-readable-summary --summary-export="/results/${profile}-${stamp}.json" "$script" 2>&1 | tee "${out}.txt"
 status=${PIPESTATUS[0]}
 set -e
 case "$status" in

@@ -5,6 +5,7 @@ import { createPool, transfer, reconcile, invariantViolations, envInt, envStr } 
 
 export const options = {
   setupTimeout: '300s',
+  teardownTimeout: '60s',
   scenarios: {
     throughput: {
       executor: 'constant-arrival-rate',
@@ -17,6 +18,7 @@ export const options = {
   },
   thresholds: {
     'http_req_failed{endpoint:transfer}': ['rate<0.001'],
+    'checks{endpoint:transfer}': ['rate>0.999'], // a 200 where 201 is expected passes http_req_failed but fails this
     dropped_iterations: ['count==0'],
     invariant_violations: ['count==0'],
   },
