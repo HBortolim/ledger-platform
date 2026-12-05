@@ -42,24 +42,36 @@ class ArchitectureTest {
     // --- Layers -------------------------------------------------------------------------------
 
     @ArchTest
-    static final ArchRule layers_respect_ports_and_adapters = freeze(
-            layeredArchitecture()
-                    .consideringOnlyDependenciesInLayers()
-                    .layer("Domain").definedBy(DOMAIN)
-                    .layer("Application").definedBy(APPLICATION)
-                    .layer("Api").definedBy(API)
-                    .layer("Infrastructure").definedBy(resideInAPackage(INFRASTRUCTURE).and(not(resideInAPackage(CONFIG))))
-                    .layer("Config").definedBy(CONFIG)
-                    .whereLayer("Config").mayNotBeAccessedByAnyLayer()
-                    .whereLayer("Api").mayOnlyBeAccessedByLayers("Config")
-                    .whereLayer("Infrastructure").mayOnlyBeAccessedByLayers("Config")
-                    .whereLayer("Application").mayOnlyBeAccessedByLayers("Api", "Infrastructure", "Config")
-                    .whereLayer("Domain").mayOnlyBeAccessedByLayers("Application", "Api", "Infrastructure", "Config"));
+    static final ArchRule layers_respect_ports_and_adapters = freeze(layeredArchitecture()
+            .consideringOnlyDependenciesInLayers()
+            .layer("Domain")
+            .definedBy(DOMAIN)
+            .layer("Application")
+            .definedBy(APPLICATION)
+            .layer("Api")
+            .definedBy(API)
+            .layer("Infrastructure")
+            .definedBy(resideInAPackage(INFRASTRUCTURE).and(not(resideInAPackage(CONFIG))))
+            .layer("Config")
+            .definedBy(CONFIG)
+            .whereLayer("Config")
+            .mayNotBeAccessedByAnyLayer()
+            .whereLayer("Api")
+            .mayOnlyBeAccessedByLayers("Config")
+            .whereLayer("Infrastructure")
+            .mayOnlyBeAccessedByLayers("Config")
+            .whereLayer("Application")
+            .mayOnlyBeAccessedByLayers("Api", "Infrastructure", "Config")
+            .whereLayer("Domain")
+            .mayOnlyBeAccessedByLayers("Application", "Api", "Infrastructure", "Config"));
 
     @ArchTest
     static final ArchRule domain_is_framework_free = noClasses()
-            .that().resideInAPackage(DOMAIN)
-            .should().dependOnClassesThat().resideInAnyPackage(
+            .that()
+            .resideInAPackage(DOMAIN)
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
                     "org.springframework..",
                     "jakarta.persistence..",
                     "jakarta.servlet..",
@@ -71,8 +83,11 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule application_does_not_speak_http_or_sql = noClasses()
-            .that().resideInAPackage(APPLICATION)
-            .should().dependOnClassesThat().resideInAnyPackage(
+            .that()
+            .resideInAPackage(APPLICATION)
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
                     "org.springframework.web..",
                     "org.springframework.http..",
                     "org.springframework.jdbc..",
@@ -81,41 +96,56 @@ class ArchitectureTest {
             .because("use cases reach HTTP and the database only through ports");
 
     @ArchTest
-    static final ArchRule top_level_packages_are_free_of_cycles = freeze(
-            slices().matching("com.ledger.wallet.(*)..").should().beFreeOfCycles());
+    static final ArchRule top_level_packages_are_free_of_cycles =
+            freeze(slices().matching("com.ledger.wallet.(*)..").should().beFreeOfCycles());
 
     // --- Adapters -----------------------------------------------------------------------------
 
     @ArchTest
     static final ArchRule only_infrastructure_uses_jdbc = noClasses()
-            .that().resideOutsideOfPackage(INFRASTRUCTURE)
+            .that()
+            .resideOutsideOfPackage(INFRASTRUCTURE)
             // HealthController pings the DataSource for readiness, like the Go services' /ready probe.
-            .and().doNotHaveFullyQualifiedName("com.ledger.wallet.api.controller.HealthController")
-            .should().dependOnClassesThat().resideInAnyPackage("org.springframework.jdbc..", "java.sql..")
+            .and()
+            .doNotHaveFullyQualifiedName("com.ledger.wallet.api.controller.HealthController")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("org.springframework.jdbc..", "java.sql..")
             .because("JDBC is a driven adapter concern");
 
     @ArchTest
     static final ArchRule controllers_do_not_reach_persistence = noClasses()
-            .that().resideInAPackage(API)
-            .should().dependOnClassesThat().resideInAPackage("com.ledger.wallet.infrastructure.persistence..")
+            .that()
+            .resideInAPackage(API)
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("com.ledger.wallet.infrastructure.persistence..")
             .because("controllers go through use cases");
 
     // --- Naming and placement -----------------------------------------------------------------
 
     @ArchTest
     static final ArchRule rest_controllers_live_in_api_controller = classes()
-            .that().areAnnotatedWith(RestController.class)
-            .should().resideInAPackage("com.ledger.wallet.api.controller..")
-            .andShould().haveSimpleNameEndingWith("Controller");
+            .that()
+            .areAnnotatedWith(RestController.class)
+            .should()
+            .resideInAPackage("com.ledger.wallet.api.controller..")
+            .andShould()
+            .haveSimpleNameEndingWith("Controller");
 
     @ArchTest
     static final ArchRule use_cases_live_in_application_usecase = classes()
-            .that().haveSimpleNameEndingWith("UseCase")
-            .should().resideInAPackage("com.ledger.wallet.application.usecase..");
+            .that()
+            .haveSimpleNameEndingWith("UseCase")
+            .should()
+            .resideInAPackage("com.ledger.wallet.application.usecase..");
 
     @ArchTest
     static final ArchRule repository_adapters_live_in_persistence = classes()
-            .that().areAnnotatedWith(Repository.class)
-            .should().resideInAPackage("com.ledger.wallet.infrastructure.persistence..")
-            .andShould().haveSimpleNameEndingWith("JdbcRepository");
+            .that()
+            .areAnnotatedWith(Repository.class)
+            .should()
+            .resideInAPackage("com.ledger.wallet.infrastructure.persistence..")
+            .andShould()
+            .haveSimpleNameEndingWith("JdbcRepository");
 }

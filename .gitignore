@@ -46,3 +46,5 @@ docs/milestones/
 
 # derived by go workspace commands
 go.work.sum
+
+node_modules/
