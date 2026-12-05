@@ -4,7 +4,7 @@
 # Toxiproxy's API is on localhost:8474; with no toxic set it forwards traffic unchanged.
 services:
   toxiproxy:
-    image: ghcr.io/shopify/toxiproxy:2.12.0
+    image: ghcr.io/shopify/toxiproxy:2.13.0
     command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
     volumes:
       - ./infrastructure/chaos/toxiproxy.json:/config/toxiproxy.json:ro
