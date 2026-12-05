@@ -1,15 +1,14 @@
 package com.ledger.wallet.application.idempotency;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.ledger.wallet.api.dto.CreateDepositRequest;
 import com.ledger.wallet.api.dto.CreateTransferRequest;
 import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
-import org.junit.jupiter.api.Test;
-
 import java.math.BigDecimal;
 import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 class RequestFingerprintTest {
 
@@ -26,8 +25,8 @@ class RequestFingerprintTest {
 
     @Test
     void fingerprint_isSha256Hex() {
-        CreateTransferRequest request = new CreateTransferRequest(
-                UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("1.00"), null);
+        CreateTransferRequest request =
+                new CreateTransferRequest(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("1.00"), null);
 
         String fingerprint = RequestFingerprint.of(request);
 
@@ -47,10 +46,10 @@ class RequestFingerprintTest {
 
     @Test
     void differentWallets_producesDifferentFingerprint() {
-        CreateTransferRequest a = new CreateTransferRequest(
-                UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("100.00"), null);
-        CreateTransferRequest b = new CreateTransferRequest(
-                UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("100.00"), null);
+        CreateTransferRequest a =
+                new CreateTransferRequest(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("100.00"), null);
+        CreateTransferRequest b =
+                new CreateTransferRequest(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("100.00"), null);
 
         assertThat(RequestFingerprint.of(a)).isNotEqualTo(RequestFingerprint.of(b));
     }
@@ -70,8 +69,8 @@ class RequestFingerprintTest {
 
     @Test
     void nullDescription_doesNotThrow() {
-        CreateTransferRequest request = new CreateTransferRequest(
-                UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("5.00"), null);
+        CreateTransferRequest request =
+                new CreateTransferRequest(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("5.00"), null);
 
         assertThat(RequestFingerprint.of(request)).isNotBlank();
     }
@@ -84,7 +83,8 @@ class RequestFingerprintTest {
         UUID destination = UUID.randomUUID();
 
         CreateTransferRequest a = new CreateTransferRequest(source, destination, new BigDecimal("100.00"), "rent");
-        CreateTransferRequest b = new CreateTransferRequest(source, destination, new BigDecimal("100.00"), "rent (corrected memo)");
+        CreateTransferRequest b =
+                new CreateTransferRequest(source, destination, new BigDecimal("100.00"), "rent (corrected memo)");
 
         assertThat(RequestFingerprint.of(a)).isEqualTo(RequestFingerprint.of(b));
     }
@@ -96,8 +96,7 @@ class RequestFingerprintTest {
         UUID destination = UUID.randomUUID();
 
         String compactReordered = String.format(
-                "{\"amount\":100.00,\"destinationWalletId\":\"%s\",\"sourceWalletId\":\"%s\"}",
-                destination, source);
+                "{\"amount\":100.00,\"destinationWalletId\":\"%s\",\"sourceWalletId\":\"%s\"}", destination, source);
         String whitespaced = String.format("""
                 {
                   "sourceWalletId" :   "%s"  ,

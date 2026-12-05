@@ -1,7 +1,5 @@
 package com.ledger.wallet.application.usecase;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ledger.wallet.api.dto.CreateDepositRequest;
 import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
 import com.ledger.wallet.api.dto.ErrorResponse;
@@ -23,16 +21,17 @@ import com.ledger.wallet.infrastructure.ledger.LedgerUnavailableException;
 import com.ledger.wallet.infrastructure.ledger.PostPostingResult;
 import com.ledger.wallet.infrastructure.ledger.dto.LedgerPosting;
 import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * FR-6/FR-7: DEPOSIT and WITHDRAWAL, admin-only movements between a wallet and the system
@@ -55,8 +54,7 @@ public class ExternalMovementUseCase {
             WalletRepository walletRepository,
             IdempotencyService idempotencyService,
             LedgerClient ledgerClient,
-            LedgerServiceProperties ledgerServiceProperties
-    ) {
+            LedgerServiceProperties ledgerServiceProperties) {
         this.walletRepository = walletRepository;
         this.idempotencyService = idempotencyService;
         this.ledgerClient = ledgerClient;
@@ -68,21 +66,27 @@ public class ExternalMovementUseCase {
 
         List<LedgerEntryInstruction> entries = List.of(
                 new LedgerEntryInstruction(systemAccountId, LedgerEntryType.DEBIT, request.amount()),
-                new LedgerEntryInstruction(request.destinationWalletId(), LedgerEntryType.CREDIT, request.amount())
-        );
+                new LedgerEntryInstruction(request.destinationWalletId(), LedgerEntryType.CREDIT, request.amount()));
 
-        return execute(entries, "DEPOSIT", request.description(), RequestFingerprint.of(request), idempotencyKey, principal);
+        return execute(
+                entries, "DEPOSIT", request.description(), RequestFingerprint.of(request), idempotencyKey, principal);
     }
 
-    public TransferOutcome withdraw(CreateWithdrawalRequest request, String idempotencyKey, AuthenticatedUser principal) {
+    public TransferOutcome withdraw(
+            CreateWithdrawalRequest request, String idempotencyKey, AuthenticatedUser principal) {
         validateWallet(request.sourceWalletId());
 
         List<LedgerEntryInstruction> entries = List.of(
                 new LedgerEntryInstruction(request.sourceWalletId(), LedgerEntryType.DEBIT, request.amount()),
-                new LedgerEntryInstruction(systemAccountId, LedgerEntryType.CREDIT, request.amount())
-        );
+                new LedgerEntryInstruction(systemAccountId, LedgerEntryType.CREDIT, request.amount()));
 
-        return execute(entries, "WITHDRAWAL", request.description(), RequestFingerprint.of(request), idempotencyKey, principal);
+        return execute(
+                entries,
+                "WITHDRAWAL",
+                request.description(),
+                RequestFingerprint.of(request),
+                idempotencyKey,
+                principal);
     }
 
     // Owner-agnostic lookup (Step 6): an admin acts on wallets it does not own, so the
@@ -91,14 +95,15 @@ public class ExternalMovementUseCase {
     // *users* from probing each other's wallets, but an admin is already trusted with the whole
     // wallet table, so 403 here would be actively misleading.
     private void validateWallet(UUID walletId) {
-        Wallet wallet = walletRepository.getById(walletId)
+        Wallet wallet = walletRepository
+                .getById(walletId)
                 .filter(Wallet::isActive)
-                .orElseThrow(() -> new DomainValidationException(List.of(DomainError.of(
-                        DomainErrorCode.WALLET_NOT_ACTIVE, "wallet is not ACTIVE"))));
+                .orElseThrow(() -> new DomainValidationException(
+                        List.of(DomainError.of(DomainErrorCode.WALLET_NOT_ACTIVE, "wallet is not ACTIVE"))));
 
         if (!"BRL".equals(wallet.currency())) {
-            throw new DomainValidationException(List.of(DomainError.of(
-                    DomainErrorCode.UNSUPPORTED_CURRENCY, "Only BRL is supported")));
+            throw new DomainValidationException(
+                    List.of(DomainError.of(DomainErrorCode.UNSUPPORTED_CURRENCY, "Only BRL is supported")));
         }
     }
 
@@ -108,11 +113,12 @@ public class ExternalMovementUseCase {
             String description,
             String fingerprint,
             String idempotencyKey,
-            AuthenticatedUser principal
-    ) {
+            AuthenticatedUser principal) {
         if (idempotencyKey == null) {
-            LOGGER.warn("{} request from user {} has no Idempotency-Key; duplicate protection is the client's responsibility",
-                    type, principal.userId());
+            LOGGER.warn(
+                    "{} request from user {} has no Idempotency-Key; duplicate protection is the client's responsibility",
+                    type,
+                    principal.userId());
             return postToLedger(IdempotencyKeys.randomTransactionId(), type, description, entries);
         }
 
@@ -131,8 +137,10 @@ public class ExternalMovementUseCase {
                 yield outcome;
             }
             case IdempotencyResult.Replay(int status, String body) -> new TransferOutcome(status, body);
-            case IdempotencyResult.Mismatch ignored -> throw new DomainValidationException(List.of(DomainError.of(
-                    DomainErrorCode.IDEMPOTENCY_KEY_MISMATCH, "Idempotency-Key was already used with a different request")));
+            case IdempotencyResult.Mismatch ignored ->
+                throw new DomainValidationException(List.of(DomainError.of(
+                        DomainErrorCode.IDEMPOTENCY_KEY_MISMATCH,
+                        "Idempotency-Key was already used with a different request")));
             case IdempotencyResult.InProgress ignored -> recoverFromInProgress(principal.userId(), idempotencyKey);
         };
     }
@@ -143,19 +151,22 @@ public class ExternalMovementUseCase {
         Optional<LedgerPosting> posting = ledgerClient.getTransaction(transactionId);
 
         if (posting.isPresent()) {
-            TransferOutcome outcome = successOutcome(transactionId, posting.get().postedAt());
+            TransferOutcome outcome =
+                    successOutcome(transactionId, posting.get().postedAt());
             idempotencyService.complete(userId, idempotencyKey, outcome.httpStatus(), outcome.body());
             return outcome;
         }
         throw new TransferInProgressException();
     }
 
-    private TransferOutcome postToLedger(UUID transactionId, String type, String description, List<LedgerEntryInstruction> entries) {
+    private TransferOutcome postToLedger(
+            UUID transactionId, String type, String description, List<LedgerEntryInstruction> entries) {
         PostPostingResult result = ledgerClient.postPosting(transactionId, type, description, entries);
 
         return switch (result) {
             case PostPostingResult.Posted(Instant postedAt, var ignored) -> successOutcome(transactionId, postedAt);
-            case PostPostingResult.AlreadyPosted(LedgerPosting original) -> successOutcome(transactionId, original.postedAt());
+            case PostPostingResult.AlreadyPosted(LedgerPosting original) ->
+                successOutcome(transactionId, original.postedAt());
             case PostPostingResult.Rejected(String code, String message) -> rejectedOutcome(code, message);
         };
     }
@@ -176,7 +187,7 @@ public class ExternalMovementUseCase {
     private String writeJson(Object value) {
         try {
             return MAPPER.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize external movement response", e);
         }
     }

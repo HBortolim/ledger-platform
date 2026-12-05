@@ -1,15 +1,14 @@
 package com.ledger.wallet.application.idempotency;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ledger.wallet.api.dto.CreateDepositRequest;
 import com.ledger.wallet.api.dto.CreateTransferRequest;
 import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * SHA-256 fingerprint over a canonical re-serialization of the bound request (stable field
