@@ -1,14 +1,13 @@
 package com.ledger.wallet.api.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import com.ledger.wallet.support.BaseIntegrationTest;
 import com.ledger.wallet.support.JwtTestHelper;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -18,12 +17,12 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.matchesPattern;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 class WalletControllerIT extends BaseIntegrationTest {
 
@@ -60,9 +59,7 @@ class WalletControllerIT extends BaseIntegrationTest {
     // AC-1.2: request without a valid JWT returns 401
     @Test
     void createWallet_withoutJwt_returns401() throws Exception {
-        mockMvc.perform(post(WALLETS)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(BRL_BODY))
+        mockMvc.perform(post(WALLETS).contentType(MediaType.APPLICATION_JSON).content(BRL_BODY))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -143,12 +140,14 @@ class WalletControllerIT extends BaseIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BRL_BODY))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
-        UUID walletId = UUID.fromString(objectMapper.readTree(responseBody).get("walletId").asText());
+        UUID walletId = UUID.fromString(
+                objectMapper.readTree(responseBody).get("walletId").asText());
 
-        mockMvc.perform(get(WALLET_BY_ID, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(get(WALLET_BY_ID, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.walletId").value(walletId.toString()))
                 .andExpect(jsonPath("$.currency").value("BRL"))
@@ -175,9 +174,12 @@ class WalletControllerIT extends BaseIntegrationTest {
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(owner))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BRL_BODY))
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
-        UUID walletId = UUID.fromString(objectMapper.readTree(responseBody).get("walletId").asText());
+        UUID walletId = UUID.fromString(
+                objectMapper.readTree(responseBody).get("walletId").asText());
 
         mockMvc.perform(get(WALLET_BY_ID, walletId)
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(attacker)))
@@ -186,19 +188,14 @@ class WalletControllerIT extends BaseIntegrationTest {
 
     @Test
     void getWallet_withoutJwt_returns401() throws Exception {
-        mockMvc.perform(get(WALLET_BY_ID, UUID.randomUUID()))
-                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get(WALLET_BY_ID, UUID.randomUUID())).andExpect(status().isUnauthorized());
     }
 
-    // FR-4's close check reads ledger_db.ledger_entries, which wallet-service's own Flyway does
-    // not own. Same "cross-schema fixtures" contract BalanceJdbcRepositoryIT uses: create the
-    // minimal ledger schema and the wallet_app read grant with the container's owner
-    // credentials. Authoritative DDL lives in ledger-service/migrations/0001_ledger_schema.up.sql
-    // and the grant in its 0004_wallet_read_grants.up.sql.
+    // The close check reads ledger_db, which this service's Flyway does not create.
     @BeforeAll
     static void createCrossSchemaFixtures() throws Exception {
         try (Connection conn = ownerConnection();
-             Statement stmt = conn.createStatement()) {
+                Statement stmt = conn.createStatement()) {
             stmt.execute("""
                     DO $$
                     BEGIN
@@ -228,11 +225,10 @@ class WalletControllerIT extends BaseIntegrationTest {
         return DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
     }
 
-    // Committed outside the test's transaction, on purpose: the use case reads the ledger over
-    // its own connection. Wallet ids are random, so rows never collide across tests.
+    // Committed outside the test's transaction: the use case reads the ledger on its own connection.
     private void insertLedgerEntry(UUID accountId, String entryType, String amount) throws Exception {
         try (Connection conn = ownerConnection();
-             PreparedStatement ps = conn.prepareStatement("""
+                PreparedStatement ps = conn.prepareStatement("""
                      INSERT INTO ledger_db.ledger_entries (id, transaction_id, account_id, entry_type, amount, created_at)
                      VALUES (?, ?, ?, ?, ?, ?)
                      """)) {
@@ -252,25 +248,27 @@ class WalletControllerIT extends BaseIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BRL_BODY))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return UUID.fromString(objectMapper.readTree(body).get("walletId").asText());
     }
 
     private long auditRowCount(UUID walletId, String action) {
-        return jdbcTemplate.queryForObject("""
+        return jdbcTemplate.queryForObject(
+                """
                 SELECT COUNT(*)
                   FROM wallet_db.wallet_audit_log
                  WHERE wallet_id = :walletId AND action = :action
-                """, new MapSqlParameterSource()
-                .addValue("walletId", walletId)
-                .addValue("action", action), Long.class);
+                """, new MapSqlParameterSource().addValue("walletId", walletId).addValue("action", action), Long.class);
     }
 
     private String walletStatus(UUID walletId, String token) throws Exception {
-        String body = mockMvc.perform(get(WALLET_BY_ID, walletId)
-                        .header("Authorization", "Bearer " + token))
+        String body = mockMvc.perform(get(WALLET_BY_ID, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return objectMapper.readTree(body).get("status").asText();
     }
 
@@ -283,8 +281,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         String token = JwtTestHelper.tokenFor(userId);
         UUID walletId = createWallet(token);
 
-        mockMvc.perform(post(FREEZE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(FREEZE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.walletId").value(walletId.toString()))
                 .andExpect(jsonPath("$.status").value("FROZEN"));
@@ -299,11 +296,9 @@ class WalletControllerIT extends BaseIntegrationTest {
         String token = JwtTestHelper.tokenFor(userId);
         UUID walletId = createWallet(token);
 
-        mockMvc.perform(post(FREEZE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(FREEZE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
-        mockMvc.perform(post(FREEZE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(FREEZE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FROZEN"));
 
@@ -317,11 +312,11 @@ class WalletControllerIT extends BaseIntegrationTest {
         String token = JwtTestHelper.tokenFor(userId);
         UUID walletId = createWallet(token);
 
-        mockMvc.perform(post(FREEZE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(FREEZE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
 
-        Map<String, Object> row = jdbcTemplate.queryForMap("""
+        Map<String, Object> row =
+                jdbcTemplate.queryForMap("""
                 SELECT actor_id,
                        before_state->>'status' AS before_status,
                        after_state->>'status'  AS after_status,
@@ -342,11 +337,9 @@ class WalletControllerIT extends BaseIntegrationTest {
         String token = JwtTestHelper.tokenFor(userId);
         UUID walletId = createWallet(token);
 
-        mockMvc.perform(post(FREEZE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(FREEZE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
-        mockMvc.perform(post(UNFREEZE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(UNFREEZE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
 
@@ -360,12 +353,10 @@ class WalletControllerIT extends BaseIntegrationTest {
         String token = JwtTestHelper.tokenFor(userId);
         UUID walletId = createWallet(token);
 
-        mockMvc.perform(post(CLOSE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(CLOSE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post(FREEZE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(FREEZE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("WALLET_CLOSED"));
     }
@@ -380,8 +371,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         UUID walletId = createWallet(token);
         insertLedgerEntry(walletId, "CREDIT", "100.00");
 
-        mockMvc.perform(post(CLOSE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(CLOSE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("NONZERO_BALANCE"));
 
@@ -397,8 +387,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         insertLedgerEntry(walletId, "CREDIT", "40.00");
         insertLedgerEntry(walletId, "DEBIT", "40.00");
 
-        mockMvc.perform(post(CLOSE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(CLOSE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"));
 
@@ -412,11 +401,9 @@ class WalletControllerIT extends BaseIntegrationTest {
         String token = JwtTestHelper.tokenFor(userId);
         UUID walletId = createWallet(token);
 
-        mockMvc.perform(post(CLOSE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(CLOSE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
-        mockMvc.perform(post(CLOSE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(CLOSE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"));
 
@@ -429,12 +416,10 @@ class WalletControllerIT extends BaseIntegrationTest {
         String token = JwtTestHelper.tokenFor(userId);
         UUID walletId = createWallet(token);
 
-        mockMvc.perform(post(CLOSE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(CLOSE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post(UNFREEZE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(UNFREEZE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("WALLET_CLOSED"));
     }
@@ -448,13 +433,12 @@ class WalletControllerIT extends BaseIntegrationTest {
         insertLedgerEntry(walletId, "CREDIT", "12.00");
         insertLedgerEntry(walletId, "DEBIT", "12.00");
 
-        mockMvc.perform(post(CLOSE, walletId)
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(post(CLOSE, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
 
         try (Connection conn = ownerConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                     "SELECT COUNT(*) FROM ledger_db.ledger_entries WHERE account_id = ?")) {
+                PreparedStatement ps =
+                        conn.prepareStatement("SELECT COUNT(*) FROM ledger_db.ledger_entries WHERE account_id = ?")) {
             ps.setObject(1, walletId);
             var rs = ps.executeQuery();
             rs.next();
@@ -471,8 +455,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         UUID attacker = UUID.randomUUID();
         UUID walletId = createWallet(JwtTestHelper.tokenFor(owner));
 
-        mockMvc.perform(post(FREEZE, walletId)
-                        .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(attacker)))
+        mockMvc.perform(post(FREEZE, walletId).header("Authorization", "Bearer " + JwtTestHelper.tokenFor(attacker)))
                 .andExpect(status().isForbidden());
 
         assertThat(walletStatus(walletId, JwtTestHelper.tokenFor(owner))).isEqualTo("ACTIVE");

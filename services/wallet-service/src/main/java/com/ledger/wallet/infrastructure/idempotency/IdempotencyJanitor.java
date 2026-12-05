@@ -1,16 +1,11 @@
 package com.ledger.wallet.infrastructure.idempotency;
 
 import com.ledger.wallet.application.idempotency.IdempotencyRepository;
+import java.time.Duration;
+import java.time.Instant;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
-import java.time.Instant;
-
-/**
- * §9.1 recovery + AC-5.14: sweeps PENDING records stuck for more than 60s to FAILED (freeing
- * the key), then deletes rows past their TTL.
- */
 @Component
 public class IdempotencyJanitor {
 
@@ -22,12 +17,11 @@ public class IdempotencyJanitor {
         this.repository = repository;
     }
 
-    // "000" appended turns the seconds property into milliseconds without a SpEL bean lookup
-    // (@ConfigurationProperties beans register under a generated name, not the simple one).
+    // "000" turns seconds into milliseconds without a SpEL bean lookup, which cannot find
+    // @ConfigurationProperties beans by their simple name.
     @Scheduled(fixedDelayString = "${ledger.idempotency.pending-sweep-seconds}000")
     public void sweep() {
         Instant now = Instant.now();
-        // Fail stale PENDING rows first so they're immediately eligible for the expiry delete below.
         repository.failStalePending(now.minus(PENDING_TIMEOUT));
         repository.deleteExpired(now);
     }

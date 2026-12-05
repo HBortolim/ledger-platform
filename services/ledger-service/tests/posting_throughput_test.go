@@ -11,19 +11,8 @@ import (
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/repository"
 )
 
-// TestDisjointPairsDontBlock is TST-CONCURRENCY-3: locking one wallet's account row never
-// blocks a transfer on an unrelated wallet (AC-5.18, ADR-002).
-//
-// It is deterministic, not a timing comparison. An earlier version compared the wall time of 50
-// disjoint transfers against 50 same-source ones and asserted a 2x ratio. That batch time is the
-// slowest of 50 transfers, on a ~25ms baseline, and one pooled connection would intermittently
-// stall for ~200ms for the whole run (it failed about one run in four, on a tree without this
-// task's code too), collapsing the ratio whatever the locking did.
-//
-// Here the contended lock is held explicitly: A's row is locked by an open transaction, so a
-// transfer touching A MUST block. A transfer between two unrelated accounts MUST still complete.
-// A ledger-wide lock would make the unrelated transfer queue behind the blocked one and never
-// finish.
+// TST-CONCURRENCY-3. Deliberately not a timing comparison: the earlier 50-vs-50 wall-time ratio
+// was flaky, as one slow pooled connection decided the ~25 ms batch.
 func TestDisjointPairsDontBlock(t *testing.T) {
 	_, appDSN := setupLedgerDB(t)
 	ctx := context.Background()
@@ -59,8 +48,7 @@ func TestDisjointPairsDontBlock(t *testing.T) {
 	blocked := make(chan error, 1)
 	go func() { blocked <- repo.Post(ctx, newBalancedTransfer(a, b, "1.00")) }()
 
-	// Wait until Postgres reports a session waiting on a lock: A->B is now provably blocked on A,
-	// not merely slow to start.
+	// Proves A->B is blocked on A, not merely slow to start.
 	waitFor(t, 10*time.Second, "A->B to block on A's row lock", func() bool {
 		var waiting int
 		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
@@ -69,8 +57,7 @@ func TestDisjointPairsDontBlock(t *testing.T) {
 		return waiting > 0
 	})
 
-	// The unrelated pair must complete while A->B is stuck. The generous bound only catches a
-	// hang; it is not a performance threshold.
+	// The generous bound only catches a hang; it is not a performance threshold.
 	disjoint := make(chan error, 1)
 	go func() { disjoint <- repo.Post(ctx, newBalancedTransfer(c, d, "1.00")) }()
 	select {
@@ -99,7 +86,6 @@ func TestDisjointPairsDontBlock(t *testing.T) {
 	}
 }
 
-// waitFor polls cond every 20ms until it is true, failing the test after timeout.
 func waitFor(t *testing.T, timeout time.Duration, what string, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)

@@ -9,17 +9,13 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
 
-// Applies services/ledger-service/migrations/ against a fresh Postgres container,
-// the same way the ledger-migrate compose service does in production, and asserts
-// the resulting schema, seed data, grants, and privileges match what ADR-004 expects.
 func TestLedgerMigrationsApplyCleanly(t *testing.T) {
 	ownerDSN, appDSN := setupLedgerDB(t)
 	ctx := context.Background()
 
 	assertLedgerSchemaHealthy(t, ctx, ownerDSN, appDSN)
 
-	// Re-running against an already-migrated database must be a clean no-op, not an error —
-	// this is the exact regression ADR-004 exists to prevent.
+	// Re-running must be a no-op: the regression ADR-004 exists to prevent.
 	m, err := migrate.New("file://../migrations", ownerDSN+"&x-migrations-table=ledger_schema_migrations")
 	if err != nil {
 		t.Fatalf("could not init migrate: %v", err)

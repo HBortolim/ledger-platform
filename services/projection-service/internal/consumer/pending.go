@@ -10,12 +10,10 @@ import (
 	"github.com/HBortolim/ledger-platform/services/projection-service/internal/metrics"
 )
 
-// maxStuckWalletsLogged bounds the error lines one report can emit, so a mass loss does not
-// flood the log; the gauge carries the true count.
+// maxStuckWalletsLogged keeps a mass loss from flooding the log; the gauge has the true count.
 const maxStuckWalletsLogged = 20
 
-// refreshPendingGauge sets projection_pending_entries from the table. Best-effort observability:
-// a failure must never affect the apply path.
+// refreshPendingGauge is best-effort: a failure must never affect the apply path.
 func (c *LedgerPostedConsumer) refreshPendingGauge(ctx context.Context) {
 	var n int64
 	if err := c.pool.QueryRow(ctx, `SELECT count(*) FROM projection_db.pending_entries`).Scan(&n); err != nil {
@@ -25,9 +23,8 @@ func (c *LedgerPostedConsumer) refreshPendingGauge(ctx context.Context) {
 	metrics.PendingEntries.Set(float64(n))
 }
 
-// reportPendingLoop runs ReportPending on its own ticker. It cannot ride on Tick: PollFetches
-// blocks while the topic is idle, and an idle topic is exactly when a gap that never fills must
-// still be reported.
+// reportPendingLoop has its own ticker because PollFetches blocks on an idle topic, which is
+// exactly when an unfilled gap must still be reported.
 func (c *LedgerPostedConsumer) reportPendingLoop(ctx context.Context) {
 	ticker := time.NewTicker(min(10*time.Second, c.alertAfter))
 	defer ticker.Stop()
@@ -41,10 +38,7 @@ func (c *LedgerPostedConsumer) reportPendingLoop(ctx context.Context) {
 	}
 }
 
-// ReportPending refreshes the gauge and raises an error log, naming the wallet and the
-// missing seq, for every wallet whose oldest parked entry is older than the alert threshold. It
-// never blocks, retries or guesses across the gap -- the recovery is a rebuild. Exported so
-// integration tests can drive it deterministically.
+// ReportPending only reports a stuck gap; the recovery is a rebuild.
 func (c *LedgerPostedConsumer) ReportPending(ctx context.Context) {
 	c.refreshPendingGauge(ctx)
 

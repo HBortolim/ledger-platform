@@ -38,15 +38,8 @@ func TestAllAccountIDs_DedupesPreservingOrder(t *testing.T) {
 	}
 }
 
-// sortedAccountIDs must include BOTH debit and credit accounts: Post() locks
-// this full set up front (ADR-002) specifically because applyBalanceDeltas
-// later mutates credit accounts too — excluding them here is what caused a
-// real deadlock between opposite-direction transfers (caught by
-// tests/posting_concurrency_test.go's ConcurrentOppositeOrderPostings case).
+// Credit accounts must be locked too: leaving them out once deadlocked opposite-direction transfers.
 func TestSortedAccountIDs_DedupesAllAccountsAndSorts(t *testing.T) {
-	// Deliberately construct accounts whose UUIDs sort in the opposite order
-	// from how they're listed, plus a duplicate entry, to verify both
-	// dedup and sort — across debit AND credit roles.
 	low := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	high := uuid.MustParse("ffffffff-ffff-ffff-ffff-ffffffffffff")
 
@@ -109,9 +102,7 @@ func TestCheckAvailableBalance_Insufficient(t *testing.T) {
 	}
 }
 
-// Two individually-affordable debits against the same account must be summed
-// before comparing against the cached balance — this is the exact
-// accumulation bug checkAvailableBalance exists to prevent.
+// Two individually affordable debits on one account must be summed before the check.
 func TestCheckAvailableBalance_SumsMultipleDebitsAgainstSameAccount(t *testing.T) {
 	r := &PostingRepository{}
 	account := uuid.New()
@@ -134,8 +125,6 @@ func TestCheckAvailableBalance_CreditOnlyNeverChecked(t *testing.T) {
 	entries := []domain.LedgerEntry{
 		{AccountID: account, EntryType: domain.Credit, Amount: mustMoney(t, "1000000.00")},
 	}
-	// No balance entry at all for this account — a credit-only entry list
-	// must never consult the balances map.
 	if err := r.checkAvailableBalance(entries, map[uuid.UUID]decimal.Decimal{}); err != nil {
 		t.Errorf("checkAvailableBalance() = %v, want nil for credit-only entries", err)
 	}

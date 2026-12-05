@@ -14,11 +14,7 @@ import (
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/repository"
 )
 
-// TestPostingRepository exercises PostingRepository.Post / GetTransactionByID
-// against a real Postgres, connected as the restricted `ledger_app` role
-// (matching cmd/server/main.go's production wiring). Subtests are scoped by
-// their own fresh uuid.New() accounts/transactions, so they share one
-// container/pool without needing TRUNCATE between them.
+// Subtests use fresh account IDs, so they share one container without TRUNCATE.
 func TestPostingRepository(t *testing.T) {
 	_, appDSN := setupLedgerDB(t)
 	ctx := context.Background()
@@ -82,7 +78,7 @@ func TestPostingRepository(t *testing.T) {
 			t.Errorf("outbox payload entries = %d, want 2", len(envelope.Entries))
 		}
 		for _, e := range envelope.Entries {
-			if e.Seq != 1 { // both accounts are fresh in this subtest, so each entry is its account's first
+			if e.Seq != 1 {
 				t.Errorf("outbox entry %s seq = %d, want 1", e.EntryID, e.Seq)
 			}
 		}
@@ -115,8 +111,7 @@ func TestPostingRepository(t *testing.T) {
 			ID:   txID,
 			Type: domain.TransactionTransfer,
 			Entries: []domain.LedgerEntry{
-				// Deliberately no offsetting CREDIT entry — Post never calls
-				// ValidateBalance itself, so this is a legal Go-level call.
+				// No offsetting CREDIT: Post does not validate balance itself.
 				{ID: uuid.New(), TransactionID: txID, AccountID: debit, EntryType: domain.Debit, Amount: money},
 			},
 		}
@@ -173,8 +168,6 @@ func TestPostingRepository(t *testing.T) {
 	})
 
 	t.Run("DailyCapExceeded/ReturnsTypedError", func(t *testing.T) {
-		// Own repo instance with a tight cap — the outer repo uses testDailyCap
-		// (generously high) so this subtest's cap doesn't leak into the others.
 		cappedRepo := repository.NewPostingRepository(pool, decimal.RequireFromString("100.00"), systemFundingAccountID)
 
 		debit, credit := uuid.New(), uuid.New()
@@ -215,8 +208,7 @@ func TestPostingRepository(t *testing.T) {
 
 	t.Run("SystemAccountOverdraft/DepositEntersMoneyThroughAPI", func(t *testing.T) {
 		wallet := uuid.New()
-		// The system account starts at 0.00 (migration 0005 zeroes the 0002 seed), so any debit
-		// proves the exemption from the overdraft check.
+		// The system account starts at 0.00, so any debit proves the overdraft exemption.
 		deposit := newBalancedTransfer(systemFundingAccountID, wallet, "1500.00")
 		if err := repo.Post(ctx, deposit); err != nil {
 			t.Fatalf("deposit Post() = error %v, want nil (system account must be exempt from the overdraft check)", err)
@@ -238,7 +230,6 @@ func TestPostingRepository(t *testing.T) {
 			t.Errorf("wallet balance = %s, want 1500.00", walletBalance)
 		}
 
-		// The credited wallet can now fund a normal wallet-to-wallet transfer.
 		destination := uuid.New()
 		transfer := newBalancedTransfer(wallet, destination, "200.00")
 		if err := repo.Post(ctx, transfer); err != nil {
@@ -248,7 +239,6 @@ func TestPostingRepository(t *testing.T) {
 
 	t.Run("SystemAccountOverdraft/ExemptionIsExactlyOneAccountWide", func(t *testing.T) {
 		zeroBalanceWallet, destination := uuid.New(), uuid.New()
-		// zeroBalanceWallet is auto-provisioned at 0 on first touch -- not seeded.
 
 		tx := newBalancedTransfer(zeroBalanceWallet, destination, "1.00")
 		err := repo.Post(ctx, tx)
@@ -354,7 +344,6 @@ func TestPostingRepository(t *testing.T) {
 	t.Run("NewAccount/AutoProvisionedViaUpsert", func(t *testing.T) {
 		debit, credit := uuid.New(), uuid.New()
 		seedAccountBalance(t, pool, debit, "200.00")
-		// credit is never seeded/pre-provisioned — it must be auto-created.
 
 		tx := newBalancedTransfer(debit, credit, "30.00")
 		if err := repo.Post(ctx, tx); err != nil {

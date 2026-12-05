@@ -17,10 +17,7 @@ import (
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/repository"
 )
 
-// seedProjectionSchema creates projection_db.wallet_balances and emulates the grant that
-// projection-service/migrations/0005_ledger_app_read_grants gives ledger_app. The DDL is a copy
-// of projection-service/migrations/0001_projection_schema.up.sql (the authoritative one); that
-// the grant is read-only is asserted by the projection service's own migration tests.
+// seedProjectionSchema copies the projection service's DDL and its 0005 grant to ledger_app.
 func seedProjectionSchema(t *testing.T, ownerDSN string) {
 	t.Helper()
 	ctx := context.Background()
@@ -48,7 +45,6 @@ func seedProjectionSchema(t *testing.T, ownerDSN string) {
 	}
 }
 
-// reconFixture owns an owner connection used to build states the app role cannot.
 type reconFixture struct {
 	t     *testing.T
 	owner *pgxpool.Pool
@@ -83,7 +79,6 @@ func (f *reconFixture) exec(sql string, args ...any) {
 	}
 }
 
-// reset empties every table the checks read, back to the migrated state (system balance 0).
 func (f *reconFixture) reset() {
 	f.t.Helper()
 	f.exec(`TRUNCATE ledger_db.ledger_entries, ledger_db.ledger_transactions, ledger_db.outbox CASCADE`)
@@ -92,15 +87,14 @@ func (f *reconFixture) reset() {
 	f.exec(`DELETE FROM projection_db.wallet_balances`)
 }
 
-// header commits a transaction header on its own, which the deferred balance trigger lets
-// through (zero entries net to zero). ago is a Postgres interval, e.g. '1 hour'.
+// header commits an entry-less header, which the balance trigger lets through. ago is a
+// Postgres interval, e.g. '1 hour'.
 func (f *reconFixture) header(id uuid.UUID, ago string) {
 	f.t.Helper()
 	f.exec(`INSERT INTO ledger_db.ledger_transactions(id, type, created_at) VALUES ($1, 'TRANSFER', now() - $2::interval)`, id, ago)
 }
 
-// entry inserts one ledger entry in its own statement, after the header, so the trigger
-// (which fires on header inserts only) never sees it.
+// entry is inserted after the header, so the trigger (header inserts only) never sees it.
 func (f *reconFixture) entry(txID, account uuid.UUID, entryType, amount, ago string) {
 	f.t.Helper()
 	f.exec(`INSERT INTO ledger_db.ledger_entries(id, transaction_id, account_id, entry_type, amount, seq, created_at)
@@ -109,7 +103,6 @@ func (f *reconFixture) entry(txID, account uuid.UUID, entryType, amount, ago str
 	                now() - $6::interval)`, uuid.New(), txID, account, entryType, amount, ago)
 }
 
-// balancedTransfer commits a balanced debit/credit pair created `ago` in the past.
 func (f *reconFixture) balancedTransfer(debit, credit uuid.UUID, amount, ago string) uuid.UUID {
 	f.t.Helper()
 	id := uuid.New()
@@ -320,7 +313,6 @@ func TestReconciliationRepository_Checks(t *testing.T) {
 	})
 }
 
-// mustTx commits an entry-less header and returns its id.
 func (f *reconFixture) mustTx() uuid.UUID {
 	f.t.Helper()
 	id := uuid.New()
@@ -412,9 +404,7 @@ func TestReconciliationRepository_PassLock(t *testing.T) {
 			time.Sleep(50 * time.Millisecond)
 		}
 
-		// The late release now fails its unlock on a dead connection. It must not panic or hang, and
-		// the pool must still close. (pgxpool discards a closed connection on Release anyway; the
-		// Hijack branch in release is for a live connection whose unlock returns false.)
+		// The late release fails its unlock on a dead connection; it must not panic or hang.
 		release()
 		closed := make(chan struct{})
 		go func() { crashPool.Close(); close(closed) }()

@@ -15,11 +15,8 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
-// SetupTracing installs the global W3C propagator and, when an OTLP endpoint
-// is configured, a batching tracer provider exporting to it. The returned
-// shutdown function must be called before the process exits to flush
-// pending spans. With no endpoint configured, tracing is disabled and the
-// returned shutdown is a no-op.
+// SetupTracing disables tracing when no OTLP endpoint is configured. Call the returned
+// shutdown before exit to flush pending spans.
 func SetupTracing(ctx context.Context, serviceName string) (func(context.Context) error, error) {
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
 		slog.Error("otel sdk error", slog.Any("error", err))

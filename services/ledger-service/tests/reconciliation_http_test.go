@@ -27,8 +27,6 @@ type reconBody struct {
 	} `json:"projection"`
 }
 
-// TestReconciliationHTTP drives POST /admin/reconciliation/run through the real router,
-// service and repository against Postgres.
 func TestReconciliationHTTP(t *testing.T) {
 	f, _, _ := newReconFixture(t)
 

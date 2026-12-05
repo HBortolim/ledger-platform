@@ -16,19 +16,8 @@ import org.springframework.stereotype.Repository;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Architecture rules for the wallet service (ports and adapters).
- *
- * <ul>
- *   <li>{@code domain}: pure model, no framework and no other layer.</li>
- *   <li>{@code application}: use cases plus the ports they need ({@code WalletRepository}, ...).</li>
- *   <li>{@code api}: driving adapter (HTTP).</li>
- *   <li>{@code infrastructure}: driven adapters (JDBC, ledger and projection clients, security).</li>
- *   <li>{@code infrastructure.config}: Spring wiring; the composition root, so it may see every layer.</li>
- * </ul>
- *
- * <p>Rules wrapped in {@code freeze(...)} record today's known violations in
- * {@code src/test/resources/archunit_store} and fail only on new ones. When a violation is fixed,
- * ArchUnit drops it from the store on the next run; commit the updated store.
+ * {@code freeze(...)} rules record known violations in {@code src/test/resources/archunit_store}
+ * and fail only on new ones. Commit the store when it shrinks.
  */
 @AnalyzeClasses(packages = "com.ledger.wallet", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {

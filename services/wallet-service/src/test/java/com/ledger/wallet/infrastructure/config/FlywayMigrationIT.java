@@ -1,18 +1,16 @@
 package com.ledger.wallet.infrastructure.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
 import com.ledger.wallet.support.BaseIntegrationTest;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
-import java.util.Map;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-
-// Regression test for spring-boot-starter-flyway actually migrating wallet_db at app startup.
 class FlywayMigrationIT extends BaseIntegrationTest {
 
     @Autowired
@@ -20,13 +18,13 @@ class FlywayMigrationIT extends BaseIntegrationTest {
 
     @Test
     void startup_migratesWalletDbSchema() {
-        // flyway_schema_history is deliberately not queried here: wallet_app (what this
-        // connection authenticates as) has no grant on it, only the owner-run Flyway migration does.
+        // Not flyway_schema_history: wallet_app has no grant on it.
         for (String table : new String[] {"wallets", "idempotency_records", "wallet_audit_log"}) {
             Integer found = jdbc.queryForObject(
                     "SELECT count(*) FROM information_schema.tables "
                             + "WHERE table_schema = 'wallet_db' AND table_name = :table",
-                    Map.of("table", table), Integer.class);
+                    Map.of("table", table),
+                    Integer.class);
             assertThat(found)
                     .withFailMessage("expected wallet_db.%s to exist after startup migration", table)
                     .isEqualTo(1);

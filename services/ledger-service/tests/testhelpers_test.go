@@ -23,15 +23,10 @@ import (
 
 var systemFundingAccountID = uuid.MustParse("00000000-0000-0000-0000-000000000001")
 
-// testDailyCap is the shared, generously-high daily transfer cap used by tests that don't
-// specifically exercise the cap itself — those construct their own PostingRepository instance
-// with a tighter cap (see posting_test.go's DailyCapExceeded subtest).
+// testDailyCap is generous; tests of the cap build their own repository with a tighter one.
 var testDailyCap = decimal.RequireFromString("100000.00")
 
-// setupLedgerDB spins an ephemeral Postgres container via dockertest, applies
-// services/ledger-service/migrations/ against it as the owner role (`ledger`),
-// and returns both the owner DSN (migrations, schema assertions) and the app
-// DSN (the restricted `ledger_app` role the service actually runs as).
+// setupLedgerDB returns the owner DSN and the restricted ledger_app DSN the service runs as.
 func setupLedgerDB(t *testing.T) (ownerDSN, appDSN string) {
 	t.Helper()
 
@@ -81,14 +76,8 @@ func setupLedgerDB(t *testing.T) (ownerDSN, appDSN string) {
 	return ownerDSN, appDSN
 }
 
-// setupLedgerDBHighConcurrency is setupLedgerDB with a higher Postgres
-// max_connections, for tests that hold 100+ simultaneous connections open
-// (one per in-flight PostingRepository.Post call). The default
-// max_connections=100 isn't enough headroom once the harness's own
-// migration connection and Postgres's reserved superuser slots are
-// subtracted — hitting that ceiling produces a flaky "sorry, too many
-// clients already" failure that looks like, but isn't, the race the test
-// exists to catch.
+// setupLedgerDBHighConcurrency raises max_connections: at the default 100, "too many clients"
+// failures look like the race the 100-transfer tests exist to catch.
 func setupLedgerDBHighConcurrency(t *testing.T) (ownerDSN, appDSN string) {
 	t.Helper()
 
@@ -143,8 +132,6 @@ func setupLedgerDBHighConcurrency(t *testing.T) (ownerDSN, appDSN string) {
 	return ownerDSN, appDSN
 }
 
-// newHighConcurrencyPool opens a pgxpool sized for 100+ simultaneous
-// PostingRepository.Post calls against a setupLedgerDBHighConcurrency database.
 func newHighConcurrencyPool(t *testing.T, appDSN string) *pgxpool.Pool {
 	t.Helper()
 
@@ -162,10 +149,7 @@ func newHighConcurrencyPool(t *testing.T, appDSN string) *pgxpool.Pool {
 	return pool
 }
 
-// setupKafka spins an ephemeral single-node KRaft Kafka broker via dockertest
-// and returns its host-reachable bootstrap address. KRaft's advertised
-// listener must be known at container boot, so this binds a fixed host port
-// rather than using dockertest's dynamic port assignment.
+// setupKafka binds a fixed host port: KRaft's advertised listener must be known at boot.
 func setupKafka(t *testing.T) (bootstrap string) {
 	t.Helper()
 
@@ -223,10 +207,7 @@ func setupKafka(t *testing.T) (bootstrap string) {
 		t.Fatalf("kafka never became ready: %v", err)
 	}
 
-	// Explicitly provision the topic rather than relying on auto-create:
-	// auto-create can leave a brief window where a producer's first request
-	// still sees UNKNOWN_TOPIC_OR_PARTITION while the broker creates it
-	// asynchronously. This mirrors the production kafka-topics-init step.
+	// Not auto-create: a producer's first request can hit UNKNOWN_TOPIC_OR_PARTITION meanwhile.
 	adminCl, err := kgo.NewClient(kgo.SeedBrokers(bootstrap))
 	if err != nil {
 		t.Fatalf("kgo.NewClient() (admin) = error %v, want nil", err)
@@ -242,10 +223,6 @@ func setupKafka(t *testing.T) (bootstrap string) {
 	return bootstrap
 }
 
-// assertLedgerSchemaHealthy asserts the full set of schema/seed/grant/privilege
-// invariants ADR-004's migration set is expected to produce. Shared by the
-// initial-apply test and the down/up round-trip test so both prove the exact
-// same end state.
 func assertLedgerSchemaHealthy(t *testing.T, ctx context.Context, ownerDSN, appDSN string) {
 	t.Helper()
 
@@ -333,16 +310,7 @@ func assertLedgerSchemaHealthy(t *testing.T, ctx context.Context, ownerDSN, appD
 	assertAllowed("DELETE on outbox", "DELETE FROM ledger_db.outbox WHERE key = 'grant-check'")
 }
 
-// seedAccountBalance gives accountID a starting balance directly via SQL.
-//
-// This deliberately does not route through PostingRepository.Post: doing so
-// would require debiting the seeded system funding account (balance 0.00
-// out of the box — nothing in the current migrations gives it headroom),
-// which checkAvailableBalance has no exemption for and immediately rejects
-// as ErrInsufficientFunds. Giving the external account unlimited/negative
-// balance is a deposit/withdrawal concern, not something
-// this test fixture should work around. Seeding fixture state directly also
-// keeps balance setup decoupled from the exact code path under test.
+// seedAccountBalance writes SQL directly to keep fixture setup independent of the code under test.
 func seedAccountBalance(t *testing.T, pool *pgxpool.Pool, accountID uuid.UUID, amount string) {
 	t.Helper()
 
@@ -361,7 +329,6 @@ func seedAccountBalance(t *testing.T, pool *pgxpool.Pool, accountID uuid.UUID, a
 	}
 }
 
-// newBalancedTransfer builds a two-entry TRANSFER fixture with fresh UUIDs.
 func newBalancedTransfer(debit, credit uuid.UUID, amount string) domain.LedgerTransaction {
 	money, err := domain.NewMoney(amount)
 	if err != nil {

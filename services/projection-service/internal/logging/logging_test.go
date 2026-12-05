@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// newTestLogger mirrors Setup's handler stack but writes to buf instead of
-// stdout, so the emitted JSON can be asserted on directly.
 func newTestLogger(buf *bytes.Buffer, service string) *slog.Logger {
 	base := slog.NewJSONHandler(buf, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
@@ -34,7 +32,6 @@ func TestLogRecordHasRequiredNFROBS1Fields(t *testing.T) {
 		t.Fatalf("log line is not valid JSON: %v (raw: %s)", err, buf.String())
 	}
 
-	// NFR-OBS-1: logs include trace_id, span_id, service, level, msg.
 	for _, key := range []string{"timestamp", "level", "service", "trace_id", "span_id", "msg"} {
 		if _, ok := got[key]; !ok {
 			t.Errorf("log record missing required field %q; got keys %v", key, keysOf(got))

@@ -12,9 +12,9 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// Arbitrary but fixed. All services share one Postgres database and advisory keys are one
-// namespace per database, so any future advisory lock must use a different key.
-const reconciliationLockKey int64 = 0x6C656467_0006 // "ledg" + task number
+// Advisory keys share one namespace across the whole database: any new advisory lock needs
+// a different key.
+const reconciliationLockKey int64 = 0x6C656467_0006
 
 type ReconciliationRepository struct{ pool *pgxpool.Pool }
 
@@ -151,13 +151,8 @@ func (r *ReconciliationRepository) MoneySupply(ctx context.Context) (domain.Mone
 	return domain.MoneySupply{LedgerTotal: ledgerTotal, CachedTotal: cachedTotal}, nil
 }
 
-// AcquirePassLock tries to take the cross-process "a reconciliation pass is running" lock.
-//
-//	acquired == true  -> the caller owns the lock and MUST call release exactly once.
-//	acquired == false -> another pass (this process or another replica) holds it; release is nil.
-//	err != nil        -> the lock state is unknown; nothing was taken; release is nil.
-//
-// The lock is session-level, so it is pinned to one dedicated connection until released.
+// AcquirePassLock: when acquired, the caller MUST call release exactly once; otherwise release
+// is nil. The lock is session-level, so it pins one connection until released.
 func (r *ReconciliationRepository) AcquirePassLock(ctx context.Context) (release func(), acquired bool, err error) {
 	conn, err := r.pool.Acquire(ctx)
 	if err != nil {

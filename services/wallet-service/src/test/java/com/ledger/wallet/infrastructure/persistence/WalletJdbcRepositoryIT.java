@@ -1,17 +1,16 @@
 package com.ledger.wallet.infrastructure.persistence;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.ledger.wallet.application.usecase.WalletRepository;
 import com.ledger.wallet.domain.model.Wallet;
 import com.ledger.wallet.domain.model.WalletStatus;
 import com.ledger.wallet.support.BaseIntegrationTest;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 class WalletJdbcRepositoryIT extends BaseIntegrationTest {
 
@@ -23,12 +22,11 @@ class WalletJdbcRepositoryIT extends BaseIntegrationTest {
         UUID ownerId = UUID.randomUUID();
         UUID someoneElse = UUID.randomUUID();
         Instant now = Instant.now();
-        Wallet wallet = new Wallet(UUID.randomUUID(), ownerId, "BRL",
-                com.ledger.wallet.domain.model.WalletStatus.ACTIVE, now, now);
+        Wallet wallet = new Wallet(
+                UUID.randomUUID(), ownerId, "BRL", com.ledger.wallet.domain.model.WalletStatus.ACTIVE, now, now);
         repository.save(wallet);
 
-        // A transfer's destination lookup must find the wallet even though the caller
-        // (someoneElse) doesn't own it -- only the source wallet is ownership-scoped (AC-5.11).
+        // Only the source wallet is ownership-scoped (AC-5.11).
         Optional<Wallet> found = repository.getById(wallet.id());
 
         assertThat(found).isPresent();
@@ -62,14 +60,13 @@ class WalletJdbcRepositoryIT extends BaseIntegrationTest {
         assertThat(updatedWallet.status()).isEqualTo(newStatus);
     }
 
-    // The int return exists so a caller can tell "wallet vanished mid-request" from "updated".
     @Test
     void updateStatus_unknownWallet_returnsZeroRowsAffected() {
-        assertThat(repository.updateStatus(UUID.randomUUID(), WalletStatus.FROZEN)).isZero();
+        assertThat(repository.updateStatus(UUID.randomUUID(), WalletStatus.FROZEN))
+                .isZero();
     }
 
-    // SPEC 9.10: updated_at comes from Postgres now(), not the JVM. Seeded deliberately in the
-    // past so a bump is unambiguous -- and so a repository that forgot the column would fail.
+    // updated_at comes from Postgres now() (SPEC §9.10); seeded in the past so a bump is unambiguous.
     @Test
     void updateStatus_bumpsUpdatedAtFromDatabaseClock() {
         UUID walletId = UUID.randomUUID();
@@ -83,7 +80,6 @@ class WalletJdbcRepositoryIT extends BaseIntegrationTest {
         assertThat(reloaded.createdAt()).isEqualTo(longAgo);
     }
 
-    // Status is the only thing that moves.
     @Test
     void updateStatus_leavesOwnerAndCurrencyUntouched() {
         UUID walletId = UUID.randomUUID();

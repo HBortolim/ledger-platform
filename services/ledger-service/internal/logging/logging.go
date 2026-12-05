@@ -1,8 +1,4 @@
-// Package logging provides the structured JSON logger required by
-// SPEC.md NFR-OBS-1: stdout, JSON, with timestamp/level/service/trace_id/
-// span_id/msg. The field set and shape deliberately match the wallet-service's
-// Logback pattern (services/wallet-service/src/main/resources/application.yml)
-// so log lines from all three services collate cleanly.
+// Package logging matches the wallet-service's Logback JSON shape so all services' logs collate.
 package logging
 
 import (
@@ -13,8 +9,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// traceHandler decorates every record with the trace and span IDs of the
-// active span in ctx, rendering empty strings when there is none.
 type traceHandler struct {
 	slog.Handler
 }
@@ -45,14 +39,11 @@ func (h traceHandler) WithGroup(name string) slog.Handler {
 	return traceHandler{h.Handler.WithGroup(name)}
 }
 
-// Setup installs a JSON logger as the slog default and returns it. Call once,
-// early in main, before anything logs.
 func Setup(service string) *slog.Logger {
 	base := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
 		ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
-			// slog's default key is "time"; NFR-OBS-1's shape (and the
-			// wallet-service's pattern) uses "timestamp".
+			// "timestamp", not slog's "time", to match the wallet-service.
 			if a.Key == slog.TimeKey {
 				a.Key = "timestamp"
 			}

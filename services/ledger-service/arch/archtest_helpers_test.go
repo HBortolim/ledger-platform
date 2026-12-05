@@ -12,26 +12,19 @@ import (
 	"testing"
 )
 
-// The helpers in this file are copied into each Go service's arch package. Each service is its own
-// module, so sharing them would add a cross-module dependency for ~100 lines of stdlib code.
+// Copied into each Go service's arch package: sharing ~100 lines of stdlib code is not worth a
+// cross-module dependency.
 
-// rule describes what one package of the service may import.
 type rule struct {
-	// internal lists the service's own packages (relative to the module root, e.g. "internal/domain")
-	// this package may import. Anything else under the module path is a violation.
 	internal []string
-	// externalOnly, when set, is an allow-list of third-party import prefixes; any other non-stdlib
-	// import is a violation. Use it for packages that must stay pure, such as domain.
+	// externalOnly, when set, allow-lists third-party imports (for pure packages such as domain).
 	externalOnly []string
-	// forbidden lists import prefixes this package must never use (stdlib or third party).
-	forbidden []string
+	forbidden    []string
 }
 
-// moduleRoot is the service's module directory, seen from this test package.
 const moduleRoot = ".."
 
-// otherServices are module paths of sibling services. go.work makes importing them compile, so the
-// tests forbid it explicitly.
+// otherServices must be forbidden explicitly: go.work makes importing them compile.
 var otherServices = []string{
 	"github.com/HBortolim/ledger-platform/services/",
 }
@@ -56,8 +49,6 @@ func modulePath(t *testing.T) string {
 	return ""
 }
 
-// loadImports returns, for every package directory under internal/ and cmd/, the set of imports
-// used by its non-test Go files. Keys are directories relative to the module root.
 func loadImports(t *testing.T) map[string]map[string]bool {
 	t.Helper()
 	pkgs := map[string]map[string]bool{}
@@ -110,8 +101,7 @@ func hasPrefix(importPath string, prefixes []string) bool {
 	return false
 }
 
-// checkRules fails the test for every import that breaks the rules, and for every package that has
-// no rule (new packages must declare where they sit in the architecture).
+// checkRules also fails for a package with no rule: new packages must declare their layer.
 func checkRules(t *testing.T, rules map[string]rule) {
 	t.Helper()
 	mod := modulePath(t)

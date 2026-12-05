@@ -10,20 +10,16 @@ import (
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/metrics"
 )
 
-// ReconciliationRepository is what the service needs from storage.
 type ReconciliationRepository interface {
 	UnbalancedTransactions(ctx context.Context, window time.Duration, limit int) (domain.InvariantFindings, error)
 	ProjectionDrift(ctx context.Context, grace time.Duration, limit int) (domain.DriftFindings, error)
 	MoneySupply(ctx context.Context) (domain.MoneySupply, error)
 
-	// AcquirePassLock is the cross-process overlap guard: a nil release with acquired == false
-	// means another pass holds it.
 	AcquirePassLock(ctx context.Context) (release func(), acquired bool, err error)
 }
 
-// ReconciliationOptions are the policy values the repository is deliberately ignorant of.
 type ReconciliationOptions struct {
-	InvariantWindow time.Duration // check 1 lookback; main.go passes 2 x the ticker interval
+	InvariantWindow time.Duration
 	DriftGrace      time.Duration // check 2: entries younger than this are mid-flight, not drift
 	PassTimeout     time.Duration // hard bound on one whole pass
 }
@@ -37,13 +33,12 @@ func NewReconciliationService(repo ReconciliationRepository, opts Reconciliation
 	return &ReconciliationService{repo: repo, opts: opts}
 }
 
-// Run executes all three checks once. It never mutates anything. If the returned error is
-// non-nil the report is partial and must be ignored.
+// Run never mutates anything. On error the report is partial and must be ignored.
 func (s *ReconciliationService) Run(ctx context.Context) (domain.ReconciliationReport, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.opts.PassTimeout) // bound the whole pass, lock wait included
+	ctx, cancel := context.WithTimeout(ctx, s.opts.PassTimeout)
 	defer cancel()
 
-	release, acquired, err := s.repo.AcquirePassLock(ctx) // refuse an overlap, across replicas
+	release, acquired, err := s.repo.AcquirePassLock(ctx)
 	if err != nil {
 		metrics.ReconciliationRunsTotal.WithLabelValues("error").Inc()
 		slog.ErrorContext(ctx, "reconciliation failed", slog.Any("error", err))

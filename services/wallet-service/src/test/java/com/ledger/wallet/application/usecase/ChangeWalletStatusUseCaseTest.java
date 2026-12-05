@@ -1,24 +1,5 @@
 package com.ledger.wallet.application.usecase;
 
-import com.ledger.wallet.api.dto.GetWalletResponse;
-import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
-import com.ledger.wallet.domain.exception.WalletConflictException;
-import com.ledger.wallet.domain.exception.code.DomainErrorCode;
-import com.ledger.wallet.domain.model.AuditAction;
-import com.ledger.wallet.domain.model.Wallet;
-import com.ledger.wallet.domain.model.WalletStatus;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Optional;
-import java.util.UUID;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
@@ -28,13 +9,33 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ledger.wallet.api.dto.GetWalletResponse;
+import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
+import com.ledger.wallet.domain.exception.WalletConflictException;
+import com.ledger.wallet.domain.exception.code.DomainErrorCode;
+import com.ledger.wallet.domain.model.AuditAction;
+import com.ledger.wallet.domain.model.Wallet;
+import com.ledger.wallet.domain.model.WalletStatus;
+import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
 @ExtendWith(MockitoExtension.class)
 class ChangeWalletStatusUseCaseTest {
 
     @Mock
     private WalletRepository walletRepository;
+
     @Mock
     private BalanceRepository balanceRepository;
+
     @Mock
     private WalletAuditRepository auditRepository;
 
@@ -48,8 +49,7 @@ class ChangeWalletStatusUseCaseTest {
     void setUp() {
         useCase = new ChangeWalletStatusUseCase(walletRepository, balanceRepository, auditRepository);
         actorId = UUID.randomUUID();
-        // Deliberately different from the actor: for M6 these coincide on owner-scoped
-        // endpoints, which is exactly why confusing them would otherwise go unnoticed (BR-A4).
+        // Different from the actor, or confusing the two would go unnoticed.
         ownerId = UUID.randomUUID();
         walletId = UUID.randomUUID();
         principal = new AuthenticatedUser(actorId, null);
@@ -74,8 +74,8 @@ class ChangeWalletStatusUseCaseTest {
 
         assertThat(response.status()).isEqualTo("FROZEN");
         verify(walletRepository).updateStatus(walletId, WalletStatus.FROZEN);
-        verify(auditRepository).recordStatusChange(walletId, actorId, AuditAction.FREEZE,
-                WalletStatus.ACTIVE, WalletStatus.FROZEN);
+        verify(auditRepository)
+                .recordStatusChange(walletId, actorId, AuditAction.FREEZE, WalletStatus.ACTIVE, WalletStatus.FROZEN);
     }
 
     @Test
@@ -84,10 +84,10 @@ class ChangeWalletStatusUseCaseTest {
 
         useCase.freeze(walletId, principal);
 
-        verify(auditRepository).recordStatusChange(walletId, actorId, AuditAction.FREEZE,
-                WalletStatus.ACTIVE, WalletStatus.FROZEN);
-        verify(auditRepository, never()).recordStatusChange(any(), org.mockito.ArgumentMatchers.eq(ownerId),
-                any(), any(), any());
+        verify(auditRepository)
+                .recordStatusChange(walletId, actorId, AuditAction.FREEZE, WalletStatus.ACTIVE, WalletStatus.FROZEN);
+        verify(auditRepository, never())
+                .recordStatusChange(any(), org.mockito.ArgumentMatchers.eq(ownerId), any(), any(), any());
     }
 
     @Test
@@ -123,8 +123,8 @@ class ChangeWalletStatusUseCaseTest {
 
         assertThat(response.status()).isEqualTo("ACTIVE");
         verify(walletRepository).updateStatus(walletId, WalletStatus.ACTIVE);
-        verify(auditRepository).recordStatusChange(walletId, actorId, AuditAction.UNFREEZE,
-                WalletStatus.FROZEN, WalletStatus.ACTIVE);
+        verify(auditRepository)
+                .recordStatusChange(walletId, actorId, AuditAction.UNFREEZE, WalletStatus.FROZEN, WalletStatus.ACTIVE);
     }
 
     @Test
@@ -156,8 +156,8 @@ class ChangeWalletStatusUseCaseTest {
 
         assertThat(response.status()).isEqualTo("CLOSED");
         verify(walletRepository).updateStatus(walletId, WalletStatus.CLOSED);
-        verify(auditRepository).recordStatusChange(walletId, actorId, AuditAction.CLOSE,
-                WalletStatus.ACTIVE, WalletStatus.CLOSED);
+        verify(auditRepository)
+                .recordStatusChange(walletId, actorId, AuditAction.CLOSE, WalletStatus.ACTIVE, WalletStatus.CLOSED);
     }
 
     @Test
@@ -166,8 +166,8 @@ class ChangeWalletStatusUseCaseTest {
         when(balanceRepository.getLedgerBalance(walletId)).thenReturn(BigDecimal.ZERO);
 
         assertThat(useCase.close(walletId, principal).status()).isEqualTo("CLOSED");
-        verify(auditRepository).recordStatusChange(walletId, actorId, AuditAction.CLOSE,
-                WalletStatus.FROZEN, WalletStatus.CLOSED);
+        verify(auditRepository)
+                .recordStatusChange(walletId, actorId, AuditAction.CLOSE, WalletStatus.FROZEN, WalletStatus.CLOSED);
     }
 
     @Test
@@ -239,7 +239,8 @@ class ChangeWalletStatusUseCaseTest {
     void freeze_auditFailure_propagates() {
         givenWallet(WalletStatus.ACTIVE);
         doThrow(new RuntimeException("audit insert failed"))
-                .when(auditRepository).recordStatusChange(any(), any(), any(), any(), any());
+                .when(auditRepository)
+                .recordStatusChange(any(), any(), any(), any(), any());
 
         assertThatExceptionOfType(RuntimeException.class)
                 .isThrownBy(() -> useCase.freeze(walletId, principal))

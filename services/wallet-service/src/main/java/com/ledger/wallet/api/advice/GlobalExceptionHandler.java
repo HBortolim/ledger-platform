@@ -12,14 +12,13 @@ import com.ledger.wallet.domain.exception.WalletConflictException;
 import com.ledger.wallet.domain.exception.code.DomainErrorCode;
 import com.ledger.wallet.infrastructure.ledger.LedgerUnavailableException;
 import com.ledger.wallet.infrastructure.projection.ProjectionUnavailableException;
+import java.util.List;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -46,42 +45,37 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(DomainErrorCode.PROJECTION_UNAVAILABLE, null));
     }
 
-    // AC-5.11: same response whether the source wallet doesn't exist or just isn't the caller's.
     @ExceptionHandler(WalletAccessDeniedException.class)
     public ResponseEntity<Void> handleWalletAccessDenied(WalletAccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     }
 
-    // AC-5.16: waited out the in-flight window with nothing to replay.
     @ExceptionHandler(TransferInProgressException.class)
     public ResponseEntity<ErrorResponse> handleTransferInProgress(TransferInProgressException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ErrorResponse(DomainErrorCode.IN_PROGRESS, "the original request has not completed yet"));
     }
 
-    // AC-5.6/AC-6.1: bean validation already rejects amount <= 0 / wrong scale; this only upgrades
-    // CreateTransferRequest/CreateDepositRequest/CreateWithdrawalRequest amount failures from a
-    // bare 400 to 422 INVALID_AMOUNT. Any other endpoint's validation failures (e.g. blank wallet
-    // currency) keep the plain 400.
+    // Only amount failures become 422 INVALID_AMOUNT (AC-5.6); other validation failures stay 400.
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ValidationErrorResponse> handleValidationError(MethodArgumentNotValidException ex) {
         Object target = ex.getBindingResult().getTarget();
         boolean isTransferAmountFailure = (target instanceof CreateTransferRequest
-                || target instanceof CreateDepositRequest
-                || target instanceof CreateWithdrawalRequest)
+                        || target instanceof CreateDepositRequest
+                        || target instanceof CreateWithdrawalRequest)
                 && ex.getBindingResult().getFieldErrors().stream().allMatch(fe -> "amount".equals(fe.getField()));
 
         if (isTransferAmountFailure) {
-            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(new ValidationErrorResponse(List.of(
-                    new ErrorResponse(DomainErrorCode.INVALID_AMOUNT, "amount must be greater than 0 with exactly 2 decimal places"))));
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                    .body(new ValidationErrorResponse(List.of(new ErrorResponse(
+                            DomainErrorCode.INVALID_AMOUNT,
+                            "amount must be greater than 0 with exactly 2 decimal places"))));
         }
         return ResponseEntity.badRequest().build();
     }
 
     @ExceptionHandler(WalletConflictException.class)
     public ResponseEntity<ErrorResponse> handleWalletConflict(WalletConflictException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new ErrorResponse(ex.getCode(), ex.getMessage()));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(ex.getCode(), ex.getMessage()));
     }
-
 }

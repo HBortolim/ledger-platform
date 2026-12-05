@@ -1,11 +1,16 @@
 package com.ledger.wallet.infrastructure.persistence;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.ledger.wallet.application.usecase.WalletAuditRepository;
 import com.ledger.wallet.application.usecase.WalletRepository;
 import com.ledger.wallet.domain.model.AuditAction;
 import com.ledger.wallet.domain.model.Wallet;
 import com.ledger.wallet.domain.model.WalletStatus;
 import com.ledger.wallet.support.BaseIntegrationTest;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -16,12 +21,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.time.Instant;
-import java.util.Map;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 class WalletAuditJdbcRepositoryIT extends BaseIntegrationTest {
 
@@ -55,7 +54,8 @@ class WalletAuditJdbcRepositoryIT extends BaseIntegrationTest {
     }
 
     private Integer countFor(UUID walletId) {
-        return jdbcTemplate.queryForObject("""
+        return jdbcTemplate.queryForObject(
+                """
                 SELECT COUNT(*)
                   FROM wallet_db.wallet_audit_log
                  WHERE wallet_id = :walletId
@@ -92,9 +92,7 @@ class WalletAuditJdbcRepositoryIT extends BaseIntegrationTest {
 
         Map<String, Object> row = lastRowFor(walletId);
         assertThat(row.get("id")).isNotNull();
-        assertThat(row)
-                .containsEntry("actor_id", actorId)
-                .containsEntry("action", action.name());
+        assertThat(row).containsEntry("actor_id", actorId).containsEntry("action", action.name());
         assertThat(row.get("at")).isNotNull();
         assertThat(row.get("before_is_null")).isEqualTo(Boolean.TRUE);
         assertThat(row.get("after_is_null")).isEqualTo(Boolean.TRUE);
@@ -104,13 +102,11 @@ class WalletAuditJdbcRepositoryIT extends BaseIntegrationTest {
     void recordStatusChange_MultipleRecords_InsertAll() {
         UUID walletId = UUID.randomUUID();
 
-        // Row 1
         UUID actorId = UUID.randomUUID();
         AuditAction action = AuditAction.FREEZE;
         WalletStatus beforeState = WalletStatus.ACTIVE;
         WalletStatus afterState = WalletStatus.FROZEN;
 
-        // Row 2
         UUID secondActorId = UUID.randomUUID();
         AuditAction secondAction = AuditAction.UNFREEZE;
         WalletStatus secondBeforeState = WalletStatus.FROZEN;
@@ -139,13 +135,14 @@ class WalletAuditJdbcRepositoryIT extends BaseIntegrationTest {
         Wallet wallet = new Wallet(UUID.randomUUID(), ownerId, "BRL", WalletStatus.ACTIVE, now, now);
         walletRepository.save(wallet);
 
-        repository.recordStatusChange(wallet.id(), adminId, AuditAction.FREEZE,
-                WalletStatus.ACTIVE, WalletStatus.FROZEN);
+        repository.recordStatusChange(
+                wallet.id(), adminId, AuditAction.FREEZE, WalletStatus.ACTIVE, WalletStatus.FROZEN);
 
         Map<String, Object> row = lastRowFor(wallet.id());
         assertThat(row.get("actor_id")).isEqualTo(adminId);
         assertThat(row.get("actor_id")).isNotEqualTo(ownerId);
-        assertThat(walletRepository.getById(wallet.id()).orElseThrow().ownerId()).isEqualTo(ownerId);
+        assertThat(walletRepository.getById(wallet.id()).orElseThrow().ownerId())
+                .isEqualTo(ownerId);
     }
 
     @Test
@@ -156,9 +153,8 @@ class WalletAuditJdbcRepositoryIT extends BaseIntegrationTest {
 
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         template.executeWithoutResult(status -> {
-            repository.recordStatusChange(walletId, actorId, AuditAction.FREEZE,
-                    WalletStatus.ACTIVE, WalletStatus.FROZEN);
-            // row visible within transaction
+            repository.recordStatusChange(
+                    walletId, actorId, AuditAction.FREEZE, WalletStatus.ACTIVE, WalletStatus.FROZEN);
             assertThat(countFor(walletId)).isEqualTo(1);
             status.setRollbackOnly();
         });
@@ -173,9 +169,8 @@ class WalletAuditJdbcRepositoryIT extends BaseIntegrationTest {
         UUID actorId = UUID.randomUUID();
 
         if (action.isStatusTransition()) {
-            WalletStatus before = action.resultingStatus() == WalletStatus.ACTIVE
-                    ? WalletStatus.FROZEN
-                    : WalletStatus.ACTIVE;
+            WalletStatus before =
+                    action.resultingStatus() == WalletStatus.ACTIVE ? WalletStatus.FROZEN : WalletStatus.ACTIVE;
             repository.recordStatusChange(walletId, actorId, action, before, action.resultingStatus());
         } else {
             repository.recordAction(walletId, actorId, action);

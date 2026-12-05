@@ -11,12 +11,7 @@ import (
 	"github.com/HBortolim/ledger-platform/services/projection-service/internal/sequence"
 )
 
-// upsertOffset records the last-processed offset for a consumer group. The
-// schema's primary key is consumer_group alone (SPEC.md §6.3), so this row
-// is a last-processed pointer for observability, not the source of resume
-// truth — actual resume-on-restart is Kafka's own committed group offsets,
-// written by (*kgo.Client).CommitRecords immediately after this transaction
-// commits.
+// upsertOffset is for observability only: restarts resume from Kafka's committed group offsets.
 func upsertOffset(ctx context.Context, tx pgx.Tx, group, topic string, partition int32, offset int64) error {
 	_, err := tx.Exec(ctx, `
 		INSERT INTO projection_db.projection_offsets (consumer_group, topic, partition, offset_committed, updated_at)
@@ -34,17 +29,13 @@ func upsertOffset(ctx context.Context, tx pgx.Tx, group, topic string, partition
 	return nil
 }
 
-// eventResult is what applyEvent did, for the caller's metrics.
 type eventResult struct {
 	Outcome     string // applied | parked | skipped
-	NewlyParked int    // entries newly parked behind a gap
-	Touched     bool   // anything was parked or drained, so pending_entries may have changed
+	NewlyParked int
+	Touched     bool // pending_entries may have changed
 }
 
-// resolveSeq returns the entry's per-account sequence number. A schemaVersion 2 event carries
-// it; a schemaVersion 1 event (published before the per-wallet seq existed, possibly still in Kafka) does not, so
-// it is looked up from the ledger -- the entry is committed, so it exists. After this lookup a
-// v1 entry takes exactly the same path as a v2 one: there is one dedupe rule, not two.
+// resolveSeq looks up the seq of a schemaVersion 1 event, which predates it, from the ledger.
 // TODO: delete the lookup once no v1 event can remain within the topic's retention.
 func resolveSeq(ctx context.Context, tx pgx.Tx, e entryEvent) (int64, error) {
 	if e.Seq > 0 {
@@ -58,12 +49,8 @@ func resolveSeq(ctx context.Context, tx pgx.Tx, e entryEvent) (int64, error) {
 	return seq, nil
 }
 
-// applyEvent applies every entry in event within one DB transaction, records the consumer's
-// last-processed offset in the same transaction, and commits. Each entry is applied, skipped or
-// parked by sequence.ApplyEntry. The whole event is classified as a single
-// outcome, matching the granularity of metrics.EventsProcessedTotal: "applied" if any entry
-// applied (including parked ones its arrival unblocked), "parked" if none applied and any was
-// parked, otherwise "skipped".
+// applyEvent reports one outcome per event: "applied" if any entry applied (drained ones
+// included), else "parked" if any was parked, else "skipped".
 func applyEvent(ctx context.Context, pool *pgxpool.Pool, event ledgerPostedEvent, group, topic string, partition int32, offset int64) (eventResult, error) {
 	dbtx, err := pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {

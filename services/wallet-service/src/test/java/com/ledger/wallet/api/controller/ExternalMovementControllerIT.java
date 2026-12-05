@@ -1,16 +1,5 @@
 package com.ledger.wallet.api.controller;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.ledger.wallet.support.BaseIntegrationTest;
-import com.ledger.wallet.support.JwtTestHelper;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-
-import java.util.UUID;
-
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -20,7 +9,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// TST-INT-1's Wallet-Service half for FR-6/FR-7: WireMock stands in for the Ledger Service.
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.ledger.wallet.support.BaseIntegrationTest;
+import com.ledger.wallet.support.JwtTestHelper;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+// WireMock stands in for the Ledger Service.
 class ExternalMovementControllerIT extends BaseIntegrationTest {
 
     private static final String SYSTEM_ACCOUNT_ID = "00000000-0000-0000-0000-000000000001";
@@ -46,13 +45,17 @@ class ExternalMovementControllerIT extends BaseIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currency\":\"BRL\"}"))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return objectMapper.readTree(body).get("walletId").asText();
     }
 
     private void stubPosted(String transactionId) {
         LEDGER.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withStatus(201).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {"transactionId":"%s","type":"DEPOSIT","postedAt":"2026-05-19T14:23:00.123Z","entries":[]}
                                 """.formatted(transactionId))));
@@ -130,7 +133,9 @@ class ExternalMovementControllerIT extends BaseIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         String second = mockMvc.perform(post("/deposits")
                         .header("Authorization", "Bearer " + adminToken)
@@ -138,7 +143,9 @@ class ExternalMovementControllerIT extends BaseIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         org.assertj.core.api.Assertions.assertThat(second).isEqualTo(first);
         LEDGER.verify(1, postRequestedFor(urlEqualTo("/ledger/postings")));
@@ -205,7 +212,9 @@ class ExternalMovementControllerIT extends BaseIntegrationTest {
     void withdrawal_insufficientFunds_returns422PassedThroughFromLedger() throws Exception {
         String wallet = createWallet(UUID.randomUUID());
         LEDGER.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withStatus(422).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(422)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("{\"code\":\"INSUFFICIENT_FUNDS\",\"message\":\"insufficient balance\"}")));
 
         mockMvc.perform(post("/withdrawals")
@@ -243,7 +252,8 @@ class ExternalMovementControllerIT extends BaseIntegrationTest {
     void ledgerServiceDown_returns503WithRetryAfter() throws Exception {
         String wallet = createWallet(UUID.randomUUID());
         LEDGER.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withFault(com.github.tomakehurst.wiremock.http.Fault.CONNECTION_RESET_BY_PEER)));
+                .willReturn(
+                        aResponse().withFault(com.github.tomakehurst.wiremock.http.Fault.CONNECTION_RESET_BY_PEER)));
 
         mockMvc.perform(post("/deposits")
                         .header("Authorization", "Bearer " + JwtTestHelper.adminTokenFor(UUID.randomUUID()))

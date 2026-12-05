@@ -19,9 +19,6 @@ import (
 	"github.com/HBortolim/ledger-platform/services/projection-service/internal/metrics"
 )
 
-// TestConsumer_AppliesLedgerPosted_ToWalletBalances produces a real
-// LEDGER_POSTED transfer event and asserts the consumer applies both
-// entries to projection_db.wallet_balances and records its offset.
 func TestConsumer_AppliesLedgerPosted_ToWalletBalances(t *testing.T) {
 	_, appDSN := setupProjectionDB(t)
 	bootstrap := setupKafka(t)
@@ -65,11 +62,6 @@ func TestConsumer_AppliesLedgerPosted_ToWalletBalances(t *testing.T) {
 	}
 }
 
-// TestConsumer_DuplicateDelivery_IsNoOp redelivers the same LEDGER_POSTED
-// message to a second consumer instance in a fresh group (which — per
-// SPEC.md §9.6/§9.8 — must independently re-fetch the same record from the
-// start of the topic) and asserts the balance-and-metrics effect of
-// applying it is exactly a no-op the second time.
 func TestConsumer_DuplicateDelivery_IsNoOp(t *testing.T) {
 	_, appDSN := setupProjectionDB(t)
 	bootstrap := setupKafka(t)
@@ -95,10 +87,7 @@ func TestConsumer_DuplicateDelivery_IsNoOp(t *testing.T) {
 
 	skippedBefore := testutil.ToFloat64(metrics.EventsProcessedTotal.WithLabelValues("skipped"))
 
-	// A second, independent consumer group has never committed an offset for
-	// this topic, so per Connect()'s AtStart() reset it redelivers the same
-	// message from the beginning — a faithful reproduction of a Kafka
-	// at-least-once redelivery, not a hand-rolled duplicate call.
+	// A fresh group starts at the beginning: a real redelivery, not a hand-rolled duplicate call.
 	second := consumer.NewLedgerPostedConsumer(pool, &config.Config{
 		KafkaBrokers: []string{bootstrap}, KafkaGroupID: "dup-test-second",
 	})
@@ -122,10 +111,6 @@ func TestConsumer_DuplicateDelivery_IsNoOp(t *testing.T) {
 	}
 }
 
-// TestConsumer_PoisonMessage_CountsAndContinues publishes an undecodable
-// record followed by a valid one, and asserts the consumer counts the
-// poison message as an error, commits past it, and still applies the valid
-// message that follows — a stuck partition would fail this test's deadline.
 func TestConsumer_PoisonMessage_CountsAndContinues(t *testing.T) {
 	_, appDSN := setupProjectionDB(t)
 	bootstrap := setupKafka(t)
@@ -171,9 +156,6 @@ func TestConsumer_PoisonMessage_CountsAndContinues(t *testing.T) {
 	}
 }
 
-// TestConsumerJoinsProducerTrace asserts a record whose header carries a
-// traceparent is applied inside a span belonging to that same trace, not a
-// fresh root trace.
 func TestConsumerJoinsProducerTrace(t *testing.T) {
 	_, appDSN := setupProjectionDB(t)
 	bootstrap := setupKafka(t)
@@ -207,10 +189,6 @@ func TestConsumerJoinsProducerTrace(t *testing.T) {
 	}
 	t.Cleanup(c.Close)
 
-	// Poll with the same bounded tickUntil helper the sibling tests in this
-	// file use, rather than a bare Tick() on an uncancellable context --
-	// a stalled consumer-group rebalance would otherwise hang the test
-	// instead of failing it within a bounded deadline.
 	tickUntil(t, c, func() bool {
 		return walletBalance(t, pool, wallet) == "10.00"
 	})
@@ -235,9 +213,6 @@ func TestConsumerJoinsProducerTrace(t *testing.T) {
 	}
 }
 
-// tickUntil calls c.Tick repeatedly (each call itself blocks briefly inside
-// PollFetches while the consumer group assignment settles and fetches
-// arrive) until condition reports true or the deadline elapses.
 func tickUntil(t *testing.T, c *consumer.LedgerPostedConsumer, condition func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(20 * time.Second)

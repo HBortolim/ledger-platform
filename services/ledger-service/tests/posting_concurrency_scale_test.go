@@ -14,11 +14,7 @@ import (
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/repository"
 )
 
-// TestMoneyCannotBeCreated_100ConcurrentTransfers is TST-CONCURRENCY-1: 100
-// concurrent transfers from a wallet with insufficient cumulative funds to
-// cover all of them. Some succeed, some fail with INSUFFICIENT_FUNDS, and
-// the sum of what succeeded never exceeds the initial balance — run 50
-// times to make the race window matter.
+// TST-CONCURRENCY-1.
 func TestMoneyCannotBeCreated_100ConcurrentTransfers(t *testing.T) {
 	_, appDSN := setupLedgerDBHighConcurrency(t)
 	pool := newHighConcurrencyPool(t, appDSN)
@@ -58,7 +54,6 @@ func TestMoneyCannotBeCreated_100ConcurrentTransfers(t *testing.T) {
 			case err == nil:
 				successes++
 			case errors.As(err, &domain.ErrInsufficientFunds{}):
-				// expected for the requests that lost the race
 			default:
 				t.Fatalf("iteration %d: unexpected error: %v", iter, err)
 			}
@@ -67,15 +62,7 @@ func TestMoneyCannotBeCreated_100ConcurrentTransfers(t *testing.T) {
 		failures := concurrency - successes
 		t.Logf("iteration %d: successes=%d failures=%d", iter, successes, failures)
 
-		// With a correct lock, the winner count is deterministic: exactly
-		// initial/perTransfer = 500.00/10.00 = 50 of the 100 concurrent
-		// transfers can succeed. Fewer than 50 means spurious rejections
-		// (contention wrongly rejecting requests that should have won);
-		// more than 50 means money was created that the initial balance
-		// didn't cover. This is a stronger check than the spent<=initial
-		// bound below: it catches a regression that miscounts successes in
-		// a way the spent/balance checks (which are derived from
-		// successes itself) would not.
+		// Exactly 50: fewer means spurious rejections, more means money was created.
 		const wantSuccesses = 50
 		if successes != wantSuccesses {
 			t.Fatalf("iteration %d: successes = %d, want exactly %d (500.00/10.00) — fewer means spurious rejections under contention, more means money was created from nothing",
@@ -100,11 +87,7 @@ func TestMoneyCannotBeCreated_100ConcurrentTransfers(t *testing.T) {
 	}
 }
 
-// TestMoneyCannotBeDestroyed_100ConcurrentTransfers is TST-CONCURRENCY-2:
-// 100 concurrent transfers between two wallets, funded well above what all
-// of them could possibly need, so every one succeeds. The amount debited
-// from the source must exactly equal the amount credited to the
-// destination — no leakage, no double-counting.
+// TST-CONCURRENCY-2.
 func TestMoneyCannotBeDestroyed_100ConcurrentTransfers(t *testing.T) {
 	_, appDSN := setupLedgerDBHighConcurrency(t)
 	pool := newHighConcurrencyPool(t, appDSN)

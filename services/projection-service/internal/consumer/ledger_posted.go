@@ -21,14 +21,12 @@ import (
 
 const ledgerPostedTopic = "ledger.posted.v1"
 
-// applyRetryBackoff spaces out retries of a partition stopped on a failed apply, so a database
-// outage is not a hot loop of failing applies and error logs.
+// applyRetryBackoff keeps a database outage from becoming a hot retry loop.
 const applyRetryBackoff = time.Second
 
 var tracer = otel.Tracer("github.com/HBortolim/ledger-platform/services/projection-service/internal/consumer")
 
-// recordCarrier adapts a consumed record's headers to OTel's TextMapCarrier.
-// Extract-only; Set is a no-op.
+// recordCarrier is extract-only; Set is a no-op.
 type recordCarrier []kgo.RecordHeader
 
 func (c recordCarrier) Get(key string) string {
@@ -50,19 +48,14 @@ func (c recordCarrier) Keys() []string {
 	return keys
 }
 
-// LedgerPostedConsumer drains ledger.posted.v1 into projection_db.wallet_balances.
-// Kafka offsets are committed only after the corresponding DB transaction
-// commits (NFR-AVAIL-3): a crash between the two simply redelivers the
-// record, and the per-wallet sequence makes the re-apply a no-op.
-//
-// A failed apply stops its partition at that record (SPEC.md §9.9): a Kafka commit is a
-// per-partition high-water mark, so committing any later record would commit past the failed
-// one and it would never be redelivered.
+// LedgerPostedConsumer commits Kafka offsets only after the DB transaction commits
+// (NFR-AVAIL-3). A failed apply stops its partition at that record (SPEC.md §9.9): a Kafka
+// commit is a per-partition high-water mark, so committing a later record would lose it.
 type LedgerPostedConsumer struct {
 	pool         *pgxpool.Pool
 	kafkaBrokers []string
 	groupID      string
-	alertAfter   time.Duration // a parked entry older than this is a gap that did not fill
+	alertAfter   time.Duration
 
 	client *kgo.Client
 	admin  *kadm.Client
@@ -77,9 +70,7 @@ func NewLedgerPostedConsumer(pool *pgxpool.Pool, cfg *config.Config) *LedgerPost
 	}
 }
 
-// Connect creates the Kafka client and admin handle. Separated from Run so
-// integration tests can drive Tick deterministically instead of racing an
-// async Run loop.
+// Connect is separate from Run so tests can drive Tick deterministically.
 func (c *LedgerPostedConsumer) Connect() error {
 	cl, err := kgo.NewClient(
 		kgo.SeedBrokers(c.kafkaBrokers...),
@@ -87,8 +78,7 @@ func (c *LedgerPostedConsumer) Connect() error {
 		kgo.ConsumeTopics(ledgerPostedTopic),
 		kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()),
 		kgo.DisableAutoCommit(),
-		// Rebalances wait for AllowRebalance, so a partition cannot be revoked between the poll
-		// and the SetOffsets rewind in Tick (franz-go's guidance for SetOffsets in a group).
+		// Keeps a partition from being revoked between the poll and the SetOffsets rewind in Tick.
 		kgo.BlockRebalanceOnPoll(),
 	)
 	if err != nil {
@@ -99,16 +89,12 @@ func (c *LedgerPostedConsumer) Connect() error {
 	return nil
 }
 
-// Close releases the Kafka client. Safe to call after Connect; a no-op
-// before it.
 func (c *LedgerPostedConsumer) Close() {
 	if c.client != nil {
 		c.client.Close()
 	}
 }
 
-// Run connects to Kafka and processes ledger.posted.v1 until ctx is
-// cancelled.
 func (c *LedgerPostedConsumer) Run(ctx context.Context) {
 	if err := c.Connect(); err != nil {
 		slog.ErrorContext(ctx, "projection consumer: cannot create kafka client", slog.Any("error", err))
@@ -131,14 +117,8 @@ func (c *LedgerPostedConsumer) Run(ctx context.Context) {
 	}
 }
 
-// Tick runs one PollFetches cycle: fetch whatever is currently available,
-// apply and commit each record in order. Exported so integration tests can
-// drive the consumer deterministically instead of racing an async Run loop
-// (mirrors outbox.Worker.Poll in the ledger-service).
-//
-// Records are processed partition by partition. When an apply fails, that partition stops at
-// the failed record: its remaining records in this batch are not processed, and the client is
-// rewound to the failed record so the next poll delivers it again. Other partitions carry on.
+// Tick runs one poll cycle. A partition whose apply fails is rewound to the failed record so the
+// next poll redelivers it; other partitions carry on.
 func (c *LedgerPostedConsumer) Tick(ctx context.Context) error {
 	fetches := c.client.PollFetches(ctx)
 	if fetches.IsClientClosed() {
@@ -176,9 +156,6 @@ func (c *LedgerPostedConsumer) Tick(ctx context.Context) error {
 		return nil
 	}
 
-	// The poll already advanced the client past these records; move the stopped partitions
-	// back to their failed record. Buffered data is discarded without moving any other
-	// partition's position.
 	c.client.SetOffsets(rewind)
 	c.client.AllowRebalance()
 	for topic, partitions := range rewind {
@@ -194,11 +171,8 @@ func (c *LedgerPostedConsumer) Tick(ctx context.Context) error {
 	return nil
 }
 
-// applyRecord decodes and applies one Kafka record and reports whether the partition may move
-// on past it. A decode failure is treated as a poison message: logged, counted, and committed
-// past — it can never succeed, and a stuck partition is worse than a counted skip. Any other
-// failure (e.g. the database being down) returns false: the offset stays uncommitted and Tick
-// stops the partition at this record so it is retried (§9.9).
+// applyRecord reports whether the partition may move past r. An undecodable record is committed
+// past as poison: it can never succeed, and a stuck partition is worse than a counted skip.
 func (c *LedgerPostedConsumer) applyRecord(ctx context.Context, r *kgo.Record) bool {
 	ctx = otel.GetTextMapPropagator().Extract(ctx, recordCarrier(r.Headers))
 	ctx, span := tracer.Start(ctx, "projection apply",
@@ -249,8 +223,7 @@ func (c *LedgerPostedConsumer) applyRecord(ctx context.Context, r *kgo.Record) b
 	metrics.LagSeconds.Observe(lag)
 	metrics.LagMaxSeconds.Set(lag)
 
-	// The apply is committed in Postgres, so the partition may move on even if this offset commit
-	// fails: a later record's commit covers it, and a redelivery is skipped by its seq.
+	// Safe to move on if this fails: a later commit covers it, and a redelivery is skipped by seq.
 	if err := c.client.CommitRecords(ctx, r); err != nil {
 		slog.ErrorContext(ctx, "projection consumer: commit offset failed",
 			slog.String("transaction_id", event.TransactionID.String()),
@@ -262,8 +235,7 @@ func (c *LedgerPostedConsumer) applyRecord(ctx context.Context, r *kgo.Record) b
 	return true
 }
 
-// reportConsumerLag is best-effort observability: a failed lookup must never
-// affect the apply/commit path above.
+// reportConsumerLag is best-effort: a failed lookup must never affect the apply path.
 func (c *LedgerPostedConsumer) reportConsumerLag(ctx context.Context, topic string, partition int32) {
 	lagCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()

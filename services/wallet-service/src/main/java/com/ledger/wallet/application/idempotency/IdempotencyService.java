@@ -4,20 +4,14 @@ import com.ledger.wallet.domain.model.IdempotencyRecord;
 import com.ledger.wallet.domain.model.IdempotencyStatus;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.stereotype.Service;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
 
-/**
- * The `begin`/`complete` state machine behind AC-5.12..5.16: record-or-replay semantics keyed
- * on {@code (userId, key)}, PENDING in-flight coordination, and FAILED/expired records treated
- * as a fresh miss (AC-5.14).
- */
 @Service
 public class IdempotencyService {
 
@@ -31,17 +25,27 @@ public class IdempotencyService {
     private final MeterRegistry meterRegistry;
 
     @Autowired
-    public IdempotencyService(IdempotencyRepository repository, IdempotencyProperties properties, MeterRegistry meterRegistry) {
-        this(repository, Duration.ofHours(properties.ttlHours()), DEFAULT_MAX_WAIT, DEFAULT_POLL_INTERVAL, meterRegistry);
+    public IdempotencyService(
+            IdempotencyRepository repository, IdempotencyProperties properties, MeterRegistry meterRegistry) {
+        this(
+                repository,
+                Duration.ofHours(properties.ttlHours()),
+                DEFAULT_MAX_WAIT,
+                DEFAULT_POLL_INTERVAL,
+                meterRegistry);
     }
 
-    // Existing 4-arg test constructor kept intact so IdempotencyServiceTest's ~12 call sites don't
-    // need to change: it gets a fresh, real (not mocked) in-memory registry it never has to assert on.
+    // For tests.
     IdempotencyService(IdempotencyRepository repository, Duration ttl, Duration maxWait, Duration pollInterval) {
         this(repository, ttl, maxWait, pollInterval, new SimpleMeterRegistry());
     }
 
-    IdempotencyService(IdempotencyRepository repository, Duration ttl, Duration maxWait, Duration pollInterval, MeterRegistry meterRegistry) {
+    IdempotencyService(
+            IdempotencyRepository repository,
+            Duration ttl,
+            Duration maxWait,
+            Duration pollInterval,
+            MeterRegistry meterRegistry) {
         this.repository = repository;
         this.ttl = ttl;
         this.maxWait = maxWait;
@@ -77,8 +81,7 @@ public class IdempotencyService {
         };
     }
 
-    /** SPEC.md §7.3: wallet_idempotency_hits_total{result=new|replay|mismatch}. InProgress is not a
-     * "hit" against a cached response, so it's deliberately left uncounted. */
+    /** InProgress is not a hit against a cached response, so it is not counted. */
     private void recordHit(IdempotencyResult result) {
         String label = switch (result) {
             case IdempotencyResult.New ignored -> "new";
@@ -93,7 +96,8 @@ public class IdempotencyService {
     }
 
     public void complete(UUID userId, String key, int responseStatus, String responseBody) {
-        repository.complete(userId, key, responseStatus, responseBody, Instant.now().plus(ttl));
+        repository.complete(
+                userId, key, responseStatus, responseBody, Instant.now().plus(ttl));
     }
 
     public void markFailed(UUID userId, String key) {
@@ -108,8 +112,10 @@ public class IdempotencyService {
         };
     }
 
-    /** Whether {@code attemptInsert} is creating a brand-new record or overwriting a stale one (AC-5.14). */
-    private enum InsertMode { FRESH, REPLACE_STALE }
+    private enum InsertMode {
+        FRESH,
+        REPLACE_STALE
+    }
 
     private IdempotencyResult attemptInsert(UUID userId, String key, String fingerprint, InsertMode mode) {
         UUID transactionId = IdempotencyKeys.transactionId(userId, key);

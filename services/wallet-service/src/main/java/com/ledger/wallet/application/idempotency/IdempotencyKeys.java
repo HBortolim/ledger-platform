@@ -6,14 +6,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.UUID;
 
-/**
- * Deterministic {@code transactionId} derivation (ADR-0006). Same {@code (userId, key)}
- * always yields the same UUID, which is what makes the §9.2 crash-recovery path possible.
- */
+/** Deterministic {@code transactionId} derivation (ADR-0006). */
 public final class IdempotencyKeys {
 
-    // Fixed namespace for UUIDv5 derivation. Never change this value once transactions
-    // exist in production — doing so would break re-derivation of past transactionIds.
+    // Never change: past transactionIds could no longer be re-derived.
     public static final UUID NAMESPACE = UUID.fromString("331b3e69-c5f0-425b-b7c0-0d5ef39ae323");
 
     private IdempotencyKeys() {}

@@ -2,8 +2,6 @@ package domain
 
 import "testing"
 
-// SPEC.md §3.4: wire format is a JSON number with exactly 2 decimal places.
-// Clients sending "100" or "100.5" must be rejected, not silently accepted.
 func TestNewMoney_ExactlyTwoDecimalPlaces(t *testing.T) {
 	valid := []string{"100.00", "0.01", "999999999999999.99"}
 	for _, s := range valid {

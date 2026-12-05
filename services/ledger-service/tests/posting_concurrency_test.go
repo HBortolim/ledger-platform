@@ -15,9 +15,6 @@ import (
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/repository"
 )
 
-// TestPostingConcurrency smoke-tests the SELECT ... FOR UPDATE locking
-// described in ADR-002. The full 50-iteration TST-CONCURRENCY suite lives
-// elsewhere; these are cheaper guards that the locking path actually works.
 func TestPostingConcurrency(t *testing.T) {
 	_, appDSN := setupLedgerDB(t)
 	ctx := context.Background()
@@ -70,9 +67,7 @@ func TestPostingConcurrency(t *testing.T) {
 	})
 
 	t.Run("ConcurrentTransfersNearDailyCap/ExactlyOneSucceeds", func(t *testing.T) {
-		// Direct proof that moving the cap check inside the locked transaction
-		// (ADR-0011) closes the TOCTOU race: plenty of *balance* headroom, but a
-		// tight daily cap that only one of the two concurrent transfers fits under.
+		// Plenty of balance, but a cap only one of the two transfers fits under (ADR-0011).
 		cappedRepo := repository.NewPostingRepository(pool, decimal.RequireFromString("100.00"), systemFundingAccountID)
 
 		source := uuid.New()
@@ -126,9 +121,7 @@ func TestPostingConcurrency(t *testing.T) {
 		for i := 0; i < iterations; i++ {
 			iterCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 
-			// One posting debits A (entries built A-then-B), the other
-			// debits B (entries built B-then-A) — sortedDebitIDs' sort,
-			// not entry order, must normalize the FOR UPDATE lock order.
+			// The lock order must come from sortedAccountIDs, not entry order.
 			txAtoB := newBalancedTransfer(accountA, accountB, "1.00")
 			txBtoA := newBalancedTransfer(accountB, accountA, "1.00")
 
