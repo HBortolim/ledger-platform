@@ -1,0 +1,195 @@
+{
+    "config": {
+        "duration": 302.212055211,
+        "execution": "local",
+        "script": "// SPEC.md §10.6: 50 RPS for 5 minutes. Asserts p95/p99 latency (NFR-PERF-1), no failed requests\n// and no invariant violations. A constant ARRIVAL rate, not a fixed number of VUs: with VUs the\n// request rate would be 50 / (latency + think time), not 50.\nimport { createPool, transfer, reconcile, invariantViolations, envInt, envStr } from './lib/pool.js';\n\nexport const options = {\n  setupTimeout: '300s',\n  teardownTimeout: '60s',\n  scenarios: {\n    steady: {\n      executor: 'constant-arrival-rate',\n      rate: envInt('RATE', 50),\n      timeUnit: '1s',\n      duration: envStr('DURATION', '5m'),\n      preAllocatedVUs: 50,\n      maxVUs: envInt('MAX_VUS', 300),\n    },\n  },\n  thresholds: {\n    'http_req_duration{endpoint:transfer}': ['p(95)<200', 'p(99)<500'],\n    'http_req_failed{endpoint:transfer}': ['rate<0.001'],\n    'checks{endpoint:transfer}': ['rate>0.999'], // a 200 where 201 is expected passes http_req_failed but fails this\n    // If k6 runs out of VUs it silently sends LESS than the target rate; this makes that a failure.\n    dropped_iterations: ['count==0'],\n    invariant_violations: ['count==0'],\n  },\n};\n\nexport const setup = createPool;\nexport default function (wallets) { transfer(wallets); }\nexport function teardown() { invariantViolations.add(0); reconcile(); }\n"
+    },
+    "metadata": {
+        "generated_at": "2026-11-22T01:19:36.384215557Z",
+        "k6_version": "2.4.0"
+    },
+    "results": {
+        "checks": {
+            "metrics": [
+                {
+                    "contains": "default",
+                    "name": "checks_total",
+                    "type": "counter",
+                    "values": {
+                        "count": 15001
+                    }
+                },
+                {
+                    "contains": "default",
+                    "name": "checks_failed",
+                    "type": "rate",
+                    "values": {
+                        "matches": 0,
+                        "rate": 0,
+                        "total": 15001
+                    }
+                },
+                {
+                    "contains": "default",
+                    "name": "checks_succeeded",
+                    "type": "rate",
+                    "values": {
+                        "matches": 15001,
+                        "rate": 1,
+                        "total": 15001
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "fails": 0,
+                    "name": "status 201",
+                    "passes": 15001
+                }
+            ]
+        },
+        "metrics": [
+            {
+                "contains": "default",
+                "name": "http_req_failed{endpoint:transfer}",
+                "type": "rate",
+                "values": {
+                    "matches": 0,
+                    "rate": 0,
+                    "total": 15001
+                }
+            },
+            {
+                "contains": "default",
+                "name": "http_reqs",
+                "type": "counter",
+                "values": {
+                    "count": 15402
+                }
+            },
+            {
+                "contains": "time",
+                "name": "http_req_duration",
+                "type": "trend",
+                "values": {
+                    "avg": 14.584329049798697,
+                    "max": 230.335071,
+                    "med": 13.1600645,
+                    "min": 5.045391,
+                    "p90": 18.3912847,
+                    "p95": 22.759918649999978
+                }
+            },
+            {
+                "contains": "time",
+                "name": "http_req_duration{expected_response:true}",
+                "type": "trend",
+                "values": {
+                    "avg": 14.584329049798697,
+                    "max": 230.335071,
+                    "med": 13.1600645,
+                    "min": 5.045391,
+                    "p90": 18.3912847,
+                    "p95": 22.759918649999978
+                }
+            },
+            {
+                "contains": "default",
+                "name": "http_req_failed",
+                "type": "rate",
+                "values": {
+                    "matches": 0,
+                    "rate": 0,
+                    "total": 15402
+                }
+            },
+            {
+                "contains": "time",
+                "name": "http_req_duration{endpoint:transfer}",
+                "type": "trend",
+                "values": {
+                    "avg": 14.182824313979033,
+                    "max": 133.037423,
+                    "med": 13.115439,
+                    "min": 5.045391,
+                    "p90": 17.956176,
+                    "p95": 20.942053
+                }
+            },
+            {
+                "contains": "time",
+                "name": "iteration_duration",
+                "type": "trend",
+                "values": {
+                    "avg": 14.461705676154905,
+                    "max": 133.312126,
+                    "med": 13.379263,
+                    "min": 5.216762,
+                    "p90": 18.308474,
+                    "p95": 21.368498
+                }
+            },
+            {
+                "contains": "default",
+                "name": "vus_max",
+                "type": "gauge",
+                "values": {
+                    "max": 50,
+                    "min": 50,
+                    "value": 50
+                }
+            },
+            {
+                "contains": "default",
+                "name": "vus",
+                "type": "gauge",
+                "values": {
+                    "max": 3,
+                    "min": 0,
+                    "value": 1
+                }
+            },
+            {
+                "contains": "default",
+                "name": "iterations",
+                "type": "counter",
+                "values": {
+                    "count": 15001
+                }
+            },
+            {
+                "contains": "default",
+                "name": "dropped_iterations",
+                "type": "counter",
+                "values": {
+                    "count": 0
+                }
+            },
+            {
+                "contains": "data",
+                "name": "data_received",
+                "type": "counter",
+                "values": {
+                    "count": 6059251
+                }
+            },
+            {
+                "contains": "data",
+                "name": "data_sent",
+                "type": "counter",
+                "values": {
+                    "count": 13153376
+                }
+            },
+            {
+                "contains": "default",
+                "name": "invariant_violations",
+                "type": "counter",
+                "values": {
+                    "count": 0
+                }
+            }
+        ]
+    },
+    "version": "1.0.0"
+}

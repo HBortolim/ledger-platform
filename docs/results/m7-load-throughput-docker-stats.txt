@@ -1,300 +1,300 @@
-## 2026-11-19T01:24:43Z
-ledger-platform-wallet-service-1 cpu=114.16% mem=381.3MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=9.86% mem=19.61MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=31.68% mem=23.63MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.10% mem=44.34MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=46.76% mem=127MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.03% mem=22.11MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=23.68% mem=860.4MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.06% mem=162.5MiB / 3.893GiB
-ledger-platform-k6-run-2d68115d33a9 cpu=15.77% mem=30.49MiB / 3.893GiB
-## 2026-11-19T01:24:53Z
-ledger-platform-k6-run-2d68115d33a9 cpu=5.08% mem=42.47MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=24.30% mem=379.8MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.54% mem=17.38MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.75% mem=27.13MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.11% mem=44.21MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=24.08% mem=129.6MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=22.36MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=11.34% mem=879.5MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=1.15% mem=164.6MiB / 3.893GiB
-## 2026-11-19T01:25:04Z
-ledger-platform-k6-run-2d68115d33a9 cpu=4.94% mem=54.16MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=26.84% mem=391.2MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.41% mem=23.76MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.95% mem=30.55MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.18% mem=55.55MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=27.22% mem=129.1MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=28.12MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=9.28% mem=898.5MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.84% mem=165.7MiB / 3.893GiB
-## 2026-11-19T01:25:14Z
-ledger-platform-k6-run-2d68115d33a9 cpu=4.81% mem=56.18MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=23.03% mem=388.3MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.35% mem=25.67MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.26% mem=34.2MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.09% mem=55.39MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=24.76% mem=131.9MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=29.55MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=11.48% mem=898.6MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=1.64% mem=175.6MiB / 3.893GiB
-## 2026-11-19T01:25:24Z
-ledger-platform-k6-run-2d68115d33a9 cpu=4.91% mem=56.69MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=21.07% mem=388.2MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.63% mem=26.76MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.23% mem=34.37MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.09% mem=55.39MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=24.01% mem=135.4MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=30.06MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=8.61% mem=898.9MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.23% mem=193.8MiB / 3.893GiB
-## 2026-11-19T01:25:34Z
-ledger-platform-k6-run-2d68115d33a9 cpu=5.21% mem=56.95MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=18.66% mem=388.4MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=9.89% mem=26.32MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.85% mem=33.72MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.04% mem=62.79MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=25.45% mem=137.7MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=29.57MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=10.91% mem=899MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.53% mem=213.4MiB / 3.893GiB
-## 2026-11-19T01:25:44Z
-ledger-platform-k6-run-2d68115d33a9 cpu=5.93% mem=57.67MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=22.88% mem=388.5MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=11.36% mem=27.16MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.57% mem=33.73MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.12% mem=62.33MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=39.40% mem=140.8MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=29.57MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=12.95% mem=899.1MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=8.86% mem=218.4MiB / 3.893GiB
-## 2026-11-19T01:25:55Z
-ledger-platform-k6-run-2d68115d33a9 cpu=5.76% mem=57.52MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=21.99% mem=380.4MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=12.50% mem=21.45MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.62% mem=26.34MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.05% mem=51.77MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=27.42% mem=143.3MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=22.98MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=143.07% mem=982.2MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.75% mem=222.1MiB / 3.893GiB
-## 2026-11-19T01:26:05Z
-ledger-platform-k6-run-2d68115d33a9 cpu=8.53% mem=57.55MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=21.19% mem=380.4MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.13% mem=19.78MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.05% mem=26.46MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.06% mem=52.43MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=26.52% mem=144.9MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=22.98MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=20.38% mem=892.4MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.48% mem=222.8MiB / 3.893GiB
-## 2026-11-19T01:26:15Z
-ledger-platform-k6-run-2d68115d33a9 cpu=5.26% mem=57.68MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=20.42% mem=379.3MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=22.98% mem=20.75MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.86% mem=29.49MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.08% mem=52.41MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=45.60% mem=146MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=23.1MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=13.36% mem=892.3MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.93% mem=227.1MiB / 3.893GiB
-## 2026-11-19T01:26:25Z
-ledger-platform-k6-run-2d68115d33a9 cpu=8.43% mem=58.39MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=30.75% mem=380.2MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=11.45% mem=20.1MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=13.24% mem=28.88MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.11% mem=52.41MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=35.03% mem=147.1MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=22.98MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=12.28% mem=895.7MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.59% mem=246.6MiB / 3.893GiB
-## 2026-11-19T01:26:36Z
-ledger-platform-k6-run-2d68115d33a9 cpu=5.26% mem=52.61MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=28.10% mem=391.7MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=9.30% mem=24.09MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=10.82% mem=32.64MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.10% mem=42.98MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=31.47% mem=154.1MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.61% mem=28.01MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=10.57% mem=901.8MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.54% mem=260.2MiB / 3.893GiB
-## 2026-11-19T01:26:46Z
-ledger-platform-k6-run-2d68115d33a9 cpu=7.80% mem=52.77MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=19.59% mem=390.2MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=9.24% mem=24.54MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.36% mem=32.32MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.03% mem=42.73MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=35.38% mem=157.3MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=28.68MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=9.71% mem=902.6MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.04% mem=275.8MiB / 3.893GiB
-## 2026-11-19T01:26:56Z
-ledger-platform-k6-run-2d68115d33a9 cpu=12.61% mem=53.04MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=28.61% mem=390.7MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=10.93% mem=24.59MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=14.33% mem=34.71MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=2.07% mem=42.73MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=85.61% mem=159MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=28.68MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=12.04% mem=902.6MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=4.15% mem=281.3MiB / 3.893GiB
-## 2026-11-19T01:27:06Z
-ledger-platform-k6-run-2d68115d33a9 cpu=10.39% mem=53.4MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=23.96% mem=390.8MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=10.06% mem=25.71MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.41% mem=34.43MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.14% mem=42.73MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=30.67% mem=160.4MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=2.17% mem=29.27MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=10.94% mem=902.3MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.68% mem=281.4MiB / 3.893GiB
-## 2026-11-19T01:27:16Z
-ledger-platform-k6-run-2d68115d33a9 cpu=4.79% mem=52.89MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=20.52% mem=389.8MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.92% mem=25.28MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=11.01% mem=34.86MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.03% mem=42.97MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=37.19% mem=161.1MiB / 3.893GiB
+## 2026-11-22T23:49:04Z
+ledger-platform-wallet-service-1 cpu=140.69% mem=424MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=18.75% mem=27.88MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=29.56% mem=37.31MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.32% mem=76.41MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=69.04% mem=121.8MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.61% mem=41.04MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=49.72% mem=931.4MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.31% mem=161.6MiB / 3.893GiB
+ledger-platform-k6-run-0e51449ec073 cpu=21.50% mem=29.12MiB / 3.893GiB
+## 2026-11-22T23:49:14Z
+ledger-platform-k6-run-0e51449ec073 cpu=5.02% mem=42.19MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=83.21% mem=426.9MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=20.88% mem=23.45MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=32.63% mem=35.51MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.55% mem=77.22MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=70.92% mem=124.5MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=2.61% mem=41.07MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=32.36% mem=933MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=1.39% mem=159.4MiB / 3.893GiB
+## 2026-11-22T23:49:25Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.31% mem=52.23MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=19.64% mem=415.9MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=7.46% mem=17.79MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=7.87% mem=31.14MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.05% mem=50.11MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=25.85% mem=132.3MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=29.18MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=8.31% mem=908.6MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.46% mem=155.7MiB / 3.893GiB
+## 2026-11-22T23:49:35Z
+ledger-platform-k6-run-0e51449ec073 cpu=3.96% mem=56.26MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=20.02% mem=411.8MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=7.91% mem=17.59MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.08% mem=29.8MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.03% mem=49.87MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=57.51% mem=137.4MiB / 3.893GiB
 ledger-platform-prometheus-1 cpu=0.00% mem=28.94MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=9.60% mem=901.9MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.83% mem=282.6MiB / 3.893GiB
-## 2026-11-19T01:27:27Z
-ledger-platform-k6-run-2d68115d33a9 cpu=4.86% mem=51.55MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=19.43% mem=378MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.92% mem=19.21MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.20% mem=25.84MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.03% mem=55.37MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=29.49% mem=159.2MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=24.37MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=24.41% mem=897.7MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=1.44% mem=280.1MiB / 3.893GiB
-## 2026-11-19T01:27:37Z
-ledger-platform-k6-run-2d68115d33a9 cpu=6.26% mem=51.43MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=26.57% mem=378.4MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=10.90% mem=19.27MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=24.84% mem=27.74MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.13% mem=65.1MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=34.63% mem=161.8MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.07% mem=24.38MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=141.80% mem=966MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.60% mem=283MiB / 3.893GiB
-## 2026-11-19T01:27:47Z
-ledger-platform-k6-run-2d68115d33a9 cpu=4.58% mem=51.64MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=18.64% mem=377.7MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=7.79% mem=18.63MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=7.83% mem=26.18MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.03% mem=64.95MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=42.68% mem=164.5MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=24.13MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=10.33% mem=898.9MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.24% mem=300MiB / 3.893GiB
-## 2026-11-19T01:27:57Z
-ledger-platform-k6-run-2d68115d33a9 cpu=6.31% mem=52.84MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=17.55% mem=377.3MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.41% mem=18.91MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.01% mem=25.23MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.09% mem=64.73MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=23.87% mem=167.4MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.07% mem=24.38MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=8.42% mem=899.6MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.57% mem=318.4MiB / 3.893GiB
-## 2026-11-19T01:28:07Z
-ledger-platform-k6-run-2d68115d33a9 cpu=5.43% mem=64.08MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=19.22% mem=388.9MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=7.87% mem=26.22MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.03% mem=32.05MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.49% mem=60.33MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=25.82% mem=167.3MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=4.26% mem=28.91MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=9.85% mem=905.5MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.28% mem=344.4MiB / 3.893GiB
-## 2026-11-19T01:28:18Z
-ledger-platform-k6-run-2d68115d33a9 cpu=7.18% mem=64.14MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=17.93% mem=386.9MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.59% mem=25.75MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.93% mem=35.89MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.39% mem=60.3MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=35.19% mem=168.7MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.08% mem=29.51MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=9.34% mem=918MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.56% mem=362MiB / 3.893GiB
-## 2026-11-19T01:28:28Z
-ledger-platform-k6-run-2d68115d33a9 cpu=4.60% mem=64.5MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=19.74% mem=387MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.76% mem=26.16MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.69% mem=34.99MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.44% mem=60.3MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=25.72% mem=170.9MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.08% mem=29.35MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=9.09% mem=905.5MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=1.14% mem=371.5MiB / 3.893GiB
-## 2026-11-19T01:28:38Z
-ledger-platform-k6-run-2d68115d33a9 cpu=5.14% mem=64.59MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=22.16% mem=386.1MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.49% mem=26.86MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.89% mem=33.23MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.95% mem=60.32MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=26.68% mem=173.9MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.10% mem=29.6MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=13.40% mem=908.2MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=3.44% mem=371.3MiB / 3.893GiB
-## 2026-11-19T01:28:48Z
-ledger-platform-k6-run-2d68115d33a9 cpu=6.21% mem=59.91MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=22.40% mem=375.2MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=10.18% mem=19.55MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.87% mem=25.29MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.42% mem=41.57MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=43.63% mem=176.6MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.02% mem=26.33MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=11.51% mem=898MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=1.05% mem=363.7MiB / 3.893GiB
-## 2026-11-19T01:28:58Z
-ledger-platform-k6-run-2d68115d33a9 cpu=5.68% mem=59.7MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=27.08% mem=375.2MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.63% mem=19.6MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.34% mem=26.29MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.06% mem=41.57MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=33.58% mem=180.4MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=26.57MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=11.18% mem=897.4MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.98% mem=363.5MiB / 3.893GiB
-## 2026-11-19T01:29:09Z
-ledger-platform-k6-run-2d68115d33a9 cpu=6.90% mem=59.51MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=30.27% mem=374.2MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=12.07% mem=20MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=12.57% mem=24.61MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.08% mem=41.63MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=38.25% mem=183.4MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.03% mem=26.57MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=150.46% mem=988.1MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=4.67% mem=363.6MiB / 3.893GiB
-## 2026-11-19T01:29:19Z
-ledger-platform-k6-run-2d68115d33a9 cpu=4.94% mem=60.71MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=20.82% mem=374.4MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=8.60% mem=21.03MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=9.85% mem=23.59MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.10% mem=41.57MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=34.57% mem=186MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=26.33MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=14.02% mem=898.4MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=1.27% mem=363.9MiB / 3.893GiB
-## 2026-11-19T01:29:29Z
-ledger-platform-k6-run-2d68115d33a9 cpu=4.51% mem=60.69MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=22.20% mem=374.5MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=7.87% mem=20.13MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=8.46% mem=24.98MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.03% mem=41.57MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=25.94% mem=188.7MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=27.18MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=40.71% mem=911.4MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=0.61% mem=372.1MiB / 3.893GiB
-## 2026-11-19T01:29:39Z
-ledger-platform-k6-run-2d68115d33a9 cpu=8.42% mem=61.07MiB / 3.893GiB
-ledger-platform-wallet-service-1 cpu=28.93% mem=384.9MiB / 3.893GiB
-ledger-platform-projection-service-1 cpu=11.31% mem=25.87MiB / 3.893GiB
-ledger-platform-ledger-service-1 cpu=12.87% mem=32.82MiB / 3.893GiB
-ledger-platform-grafana-1 cpu=0.22% mem=65.77MiB / 3.893GiB
-ledger-platform-postgres-1 cpu=38.58% mem=196.8MiB / 3.893GiB
-ledger-platform-prometheus-1 cpu=0.00% mem=23.02MiB / 3.893GiB
-ledger-platform-kafka-1 cpu=12.65% mem=904.9MiB / 3.893GiB
-ledger-platform-jaeger-1 cpu=1.02% mem=396.5MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=9.63% mem=910.3MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.35% mem=171.9MiB / 3.893GiB
+## 2026-11-22T23:49:45Z
+ledger-platform-k6-run-0e51449ec073 cpu=6.92% mem=56.91MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=19.73% mem=412.3MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=7.29% mem=17.3MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=7.34% mem=30.89MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.05% mem=49.87MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=24.34% mem=136.4MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.63% mem=29.44MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=8.14% mem=908.8MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.05% mem=191.2MiB / 3.893GiB
+## 2026-11-22T23:49:55Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.97% mem=57.39MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=22.06% mem=412.4MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.92% mem=17.59MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.80% mem=33.05MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.07% mem=49.87MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=25.97% mem=138.3MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=28.95MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=11.93% mem=909.3MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.05% mem=209.7MiB / 3.893GiB
+## 2026-11-22T23:50:05Z
+ledger-platform-k6-run-0e51449ec073 cpu=15.46% mem=56.84MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=19.95% mem=423.1MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=9.82% mem=22.39MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=9.28% mem=19.29MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.02% mem=63.08MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=31.98% mem=137.1MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=37.9MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=161.20% mem=988.7MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=1.23% mem=219.2MiB / 3.893GiB
+## 2026-11-22T23:50:15Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.28% mem=57.25MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=17.75% mem=418.9MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.53% mem=22.35MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.16% mem=22.2MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.06% mem=71.17MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=23.05% mem=139.8MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=37.98MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=8.64% mem=904.7MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=1.02% mem=219.6MiB / 3.893GiB
+## 2026-11-22T23:50:26Z
+ledger-platform-k6-run-0e51449ec073 cpu=7.35% mem=57.11MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=18.47% mem=418.8MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=9.38% mem=22.07MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=9.61% mem=19.5MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.03% mem=72.39MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=26.51% mem=142.8MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=39.28MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=10.42% mem=904.2MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.04% mem=221.2MiB / 3.893GiB
+## 2026-11-22T23:50:36Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.97% mem=57.42MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=24.12% mem=418.8MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=9.29% mem=22.84MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=9.36% mem=19MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.05% mem=72.24MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=58.71% mem=145.5MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=39.07MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=12.22% mem=905.1MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.05% mem=226.9MiB / 3.893GiB
+## 2026-11-22T23:50:46Z
+ledger-platform-k6-run-0e51449ec073 cpu=8.05% mem=52.66MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=19.83% mem=404.1MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.32% mem=22.36MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=7.98% mem=22.62MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.03% mem=56.64MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=24.38% mem=144.7MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=32.13MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=9.34% mem=910.7MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.05% mem=236.1MiB / 3.893GiB
+## 2026-11-22T23:50:56Z
+ledger-platform-k6-run-0e51449ec073 cpu=5.17% mem=56.3MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=22.28% mem=404.3MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=10.50% mem=14.41MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.83% mem=23.11MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.03% mem=56.39MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=29.92% mem=146.1MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=31.89MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=9.33% mem=912.9MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.04% mem=254.5MiB / 3.893GiB
+## 2026-11-22T23:51:06Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.81% mem=55.99MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=19.70% mem=404.7MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.29% mem=14.21MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=9.40% mem=23.36MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.13% mem=56.39MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=38.74% mem=148.2MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=32.14MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=9.24% mem=913.5MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=73.75% mem=273.2MiB / 3.893GiB
+## 2026-11-22T23:51:16Z
+ledger-platform-k6-run-0e51449ec073 cpu=5.02% mem=55.38MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=17.93% mem=404.4MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=7.96% mem=15.31MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=7.77% mem=23.63MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.03% mem=55.05MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=23.43% mem=151.1MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=32.21MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=8.39% mem=912.9MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.05% mem=273.7MiB / 3.893GiB
+## 2026-11-22T23:51:27Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.81% mem=56.71MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=26.00% mem=401.5MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=9.20% mem=14.77MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.72% mem=25.29MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.03% mem=54.75MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=29.21% mem=153.4MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.43% mem=32.07MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=9.62% mem=913.2MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.04% mem=274.3MiB / 3.893GiB
+## 2026-11-22T23:51:37Z
+ledger-platform-k6-run-0e51449ec073 cpu=6.88% mem=61.29MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=30.41% mem=419.4MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=11.11% mem=22.98MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=14.49% mem=26.69MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.06% mem=68.64MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=54.82% mem=160.6MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.08% mem=33.62MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=37.37% mem=906.1MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=6.98% mem=283.3MiB / 3.893GiB
+## 2026-11-22T23:51:47Z
+ledger-platform-k6-run-0e51449ec073 cpu=5.25% mem=62.79MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=22.46% mem=419.6MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=9.02% mem=22.61MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=9.38% mem=26.43MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.07% mem=69.02MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=27.28% mem=162MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.03% mem=34.48MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=123.77% mem=966.7MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.74% mem=283.3MiB / 3.893GiB
+## 2026-11-22T23:51:57Z
+ledger-platform-k6-run-0e51449ec073 cpu=14.16% mem=61.93MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=31.07% mem=417.6MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=12.91% mem=24.83MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=13.36% mem=28.86MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.83% mem=69.02MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=41.05% mem=163.3MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.36% mem=29.64MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=14.92% mem=906.6MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=3.39% mem=293.7MiB / 3.893GiB
+## 2026-11-22T23:52:08Z
+ledger-platform-k6-run-0e51449ec073 cpu=7.25% mem=62.18MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=18.38% mem=417.6MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.20% mem=24.2MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.81% mem=25.25MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=2.50% mem=69.63MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=31.92% mem=165.5MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=29.39MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=9.21% mem=906.9MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.03% mem=312.7MiB / 3.893GiB
+## 2026-11-22T23:52:18Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.73% mem=53.52MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=18.67% mem=407MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=7.34% mem=19.06MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=7.99% mem=34.38MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.51% mem=47.15MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=25.99% mem=164.3MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=26.84MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=10.71% mem=916.3MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.04% mem=322.2MiB / 3.893GiB
+## 2026-11-22T23:52:28Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.41% mem=54.55MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=17.82% mem=406.1MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=7.56% mem=18.54MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.12% mem=35.09MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=4.10% mem=47.86MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=24.80% mem=167MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=28.68MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=7.54% mem=913.6MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=4.41% mem=340.4MiB / 3.893GiB
+## 2026-11-22T23:52:39Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.68% mem=55.56MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=19.12% mem=405.9MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.20% mem=18.77MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.70% mem=34.38MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=1.52% mem=47.98MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=34.93% mem=169.8MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=28.43MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=8.81% mem=912.9MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=116.75% mem=358.6MiB / 3.893GiB
+## 2026-11-22T23:52:49Z
+ledger-platform-k6-run-0e51449ec073 cpu=5.76% mem=55.93MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=20.12% mem=406MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.02% mem=19.16MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.48% mem=31.82MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.09% mem=48.01MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=27.36% mem=173.1MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=28.68MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=9.21% mem=913.6MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=3.18% mem=358.6MiB / 3.893GiB
+## 2026-11-22T23:52:59Z
+ledger-platform-k6-run-0e51449ec073 cpu=6.75% mem=55.92MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=23.51% mem=406MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.07% mem=19.16MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.20% mem=31.8MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.06% mem=48.01MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=25.57% mem=176.2MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=28.22MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=10.03% mem=914.1MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.03% mem=359.1MiB / 3.893GiB
+## 2026-11-22T23:53:09Z
+ledger-platform-k6-run-0e51449ec073 cpu=12.26% mem=62.06MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=24.30% mem=415.8MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=10.37% mem=21.92MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=10.66% mem=26.34MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=42.57% mem=66.11MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=39.89% mem=177.5MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=23.59MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=136.48% mem=971.5MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=2.71% mem=367.3MiB / 3.893GiB
+## 2026-11-22T23:53:19Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.58% mem=61.72MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=19.17% mem=416MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.56% mem=22.52MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=9.34% mem=25.23MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.03% mem=65.52MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=27.00% mem=180.7MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=23.59MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=9.37% mem=906.9MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.04% mem=367.5MiB / 3.893GiB
+## 2026-11-22T23:53:29Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.21% mem=61.39MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=24.68% mem=416MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=7.53% mem=22.55MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=7.96% mem=26.46MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.03% mem=65.26MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=24.55% mem=183.6MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.26% mem=23.86MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=8.97% mem=907.3MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=2.42% mem=368.2MiB / 3.893GiB
+## 2026-11-22T23:53:40Z
+ledger-platform-k6-run-0e51449ec073 cpu=5.21% mem=62.83MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=21.40% mem=415.4MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=11.29% mem=22.41MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=9.06% mem=27.11MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.11% mem=65.26MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=35.55% mem=185MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=23.79MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=11.33% mem=908MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=0.04% mem=371.4MiB / 3.893GiB
+## 2026-11-22T23:53:50Z
+ledger-platform-k6-run-0e51449ec073 cpu=4.39% mem=58.29MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=19.54% mem=404.1MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=7.43% mem=18.32MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=8.19% mem=31.68MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.04% mem=53.02MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=27.71% mem=190.4MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=27.55MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=8.40% mem=911.6MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=1.32% mem=378.7MiB / 3.893GiB
+## 2026-11-22T23:54:00Z
+ledger-platform-k6-run-0e51449ec073 cpu=5.08% mem=58.24MiB / 3.893GiB
+ledger-platform-wallet-service-1 cpu=30.99% mem=404.1MiB / 3.893GiB
+ledger-platform-projection-service-1 cpu=8.76% mem=19.11MiB / 3.893GiB
+ledger-platform-ledger-service-1 cpu=9.38% mem=30.98MiB / 3.893GiB
+ledger-platform-grafana-1 cpu=0.12% mem=52.79MiB / 3.893GiB
+ledger-platform-postgres-1 cpu=29.51% mem=192MiB / 3.893GiB
+ledger-platform-prometheus-1 cpu=0.00% mem=32.09MiB / 3.893GiB
+ledger-platform-kafka-1 cpu=9.97% mem=912.1MiB / 3.893GiB
+ledger-platform-jaeger-1 cpu=2.22% mem=397.2MiB / 3.893GiB

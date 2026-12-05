@@ -1,8 +1,9 @@
-# Load test environment — recorded 2026-11-19T01:17:12Z
-git SHA: 5e39aef1a03dcf2bc70dd1a5dcbd6f2aed1c7ba4 (working tree: 6 uncommitted paths, none under services/ except a comment-only Java change)
+# Load test environment — recorded 2026-11-22T23:42:10Z
+git SHA: 9b4db8436c9ff772d2bf7c145b69724c5a8d8367 (working tree: 21 uncommitted paths; load scripts, k6 image pin and load.sh changed in the k6 v2.4.0 audit)
 host: Apple M1, 8 CPU, 8 GB RAM, macOS 26.3
-host load average at start: 4.08 4.36 3.88
+host load average at start: 5.87 4.21 2.60
 docker: Docker version 29.8.2, build 7fc2dff; VM 8 CPUs, 4179832832 bytes memory, OrbStack
+k6: grafana/k6:2.4.0 (was 1.3.0 in the 2026-11-19 baseline)
 images:
   apache/kafka:3.9.1
   grafana/grafana:10.4.3
@@ -18,6 +19,6 @@ pool settings that bound throughput:
   ledger-service pgx pool_max_conns: 10 (docker-compose.yml)
   postgres max_connections: server default (100); one instance for all three services
 caveats:
-  - Developer laptop under normal use, not an idle benchmark host: load average ~4 on 8 cores before the runs.
-  - Docker (OrbStack) VM, so numbers include virtualisation overhead; k6 runs on the compose network.
+  - Developer laptop under normal use, not an idle benchmark host (see load average above).
+  - Docker VM, so numbers include virtualisation overhead; k6 runs on the compose network.
   - Observability overlay running (Prometheus scraping, Jaeger tracing) during the runs.

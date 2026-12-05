@@ -1,0 +1,41 @@
+# Repeat runs on an idle host (2026-11-23 UTC): same Prometheus method as m7-load-server-side.txt
+# cold = fresh stack, no warm-up; warm = fresh stack, 3-minute warm-up at 50 RPS and a 1-minute pause first
+
+######## cold
+## steady  window 305s  (1795393171..1795393476)
+  wallet POST /transfers (NFR-PERF-1): p50=13.6ms p95=24.898ms p99=52.044ms
+  ledger Post (NFR-PERF-2, repository call, not HTTP): p50=3.4737ms p95=9.5508ms p99=22.216ms
+  projection lag (NFR-PERF-3): p50=0.0709s p95=0.222s p99=0.586s
+  wallet /transfers requests in window: 15476.55355204094
+
+## throughput  window 303s  (1795393567..1795393870)
+  wallet POST /transfers (NFR-PERF-1): p50=11.094ms p95=26.233ms p99=68.735ms
+  ledger Post (NFR-PERF-2, repository call, not HTTP): p50=3.1526ms p95=9.5909ms p99=26.551ms
+  projection lag (NFR-PERF-3): p50=0.0823s p95=0.231s p99=0.256s
+  wallet /transfers requests in window: 31600.66983063761
+
+## spike  window 123s  (1795393961..1795394084)
+  wallet POST /transfers (NFR-PERF-1): p50=11.222ms p95=38.691ms p99=128.79ms
+  ledger Post (NFR-PERF-2, repository call, not HTTP): p50=3.4375ms p95=16.683ms p99=43.732ms
+  projection lag (NFR-PERF-3): p50=0.159s p95=0.986s p99=3.7s
+  wallet /transfers requests in window: 19895.371920415993
+
+######## warm
+## steady  window 304s  (1795394485..1795394789)
+  wallet POST /transfers (NFR-PERF-1): p50=14.109ms p95=24.216ms p99=60.441ms
+  ledger Post (NFR-PERF-2, repository call, not HTTP): p50=4.1258ms p95=9.8506ms p99=24.768ms
+  projection lag (NFR-PERF-3): p50=0.0703s p95=0.213s p99=0.244s
+  wallet /transfers requests in window: 15741.37307064717
+
+## throughput  window 303s  (1795394879..1795395182)
+  wallet POST /transfers (NFR-PERF-1): p50=11.298ms p95=32.413ms p99=73.873ms
+  ledger Post (NFR-PERF-2, repository call, not HTTP): p50=3.2172ms p95=9.9035ms p99=32.902ms
+  projection lag (NFR-PERF-3): p50=0.0811s p95=0.232s p99=0.332s
+  wallet /transfers requests in window: 30273.736363636363
+
+## spike  window 125s  (1795395273..1795395398)
+  wallet POST /transfers (NFR-PERF-1): p50=14.419ms p95=284.63ms p99=692.59ms
+  ledger Post (NFR-PERF-2, repository call, not HTTP): p50=4.5378ms p95=92.023ms p99=229.77ms
+  projection lag (NFR-PERF-3): p50=6.47s p95=27.1s p99=29.4s
+  wallet /transfers requests in window: 20183.296296296296
+
