@@ -44,8 +44,6 @@ func entryCounter(t *testing.T, pool *pgxpool.Pool, account uuid.UUID) int64 {
 	return n
 }
 
-// TestEntrySequence covers per-account entry numbering: Post numbers each account's entries 1, 2, 3, ... in
-// posting order, the lock row's counter tracks it, and a rejected posting consumes nothing.
 func TestEntrySequence(t *testing.T) {
 	_, appDSN := setupLedgerDB(t)
 	ctx := context.Background()
@@ -110,7 +108,6 @@ func TestEntrySequence(t *testing.T) {
 			t.Errorf("caller's entry was mutated: Seq = %d, want 0", got)
 		}
 
-		// GetTransactionByID returns the numbers too.
 		got, err := repo.GetTransactionByID(ctx, txID)
 		if err != nil {
 			t.Fatalf("GetTransactionByID() = %v", err)
@@ -150,10 +147,8 @@ func TestEntrySequence(t *testing.T) {
 	})
 }
 
-// TestEntrySequence_ConcurrentPostingsToOneWallet is the test the per-account row lock exists for: many goroutines
-// post to the same wallets at once and every account must end up with exactly 1..N, no
-// duplicates, no gaps. The UNIQUE (account_id, seq) constraint makes a double-assignment fail a
-// posting loudly, so a clean run also proves the counter was read under the lock.
+// The UNIQUE (account_id, seq) constraint fails a double assignment loudly, so a clean run proves
+// the counter was read under the lock.
 func TestEntrySequence_ConcurrentPostingsToOneWallet(t *testing.T) {
 	_, appDSN := setupLedgerDBHighConcurrency(t)
 	pool := newHighConcurrencyPool(t, appDSN)
@@ -209,9 +204,6 @@ func TestEntrySequence_ConcurrentPostingsToOneWallet(t *testing.T) {
 	}
 }
 
-// TestMigration0006_BackfillsHistory seeds entries at schema version 5 (no seq column), applies
-// 0006 and checks every account is numbered 1..n in (created_at, id) order with the counter
-// equal to n; then proves .down and a second .up round-trip.
 func TestMigration0006_BackfillsHistory(t *testing.T) {
 	ownerDSN, _ := setupLedgerDB(t)
 	ctx := context.Background()
@@ -267,13 +259,11 @@ func TestMigration0006_BackfillsHistory(t *testing.T) {
 			t.Errorf("backfilled entry_seq(%s) = %d, want 3", acct, c)
 		}
 	}
-	// Oldest entry of a got seq 1: numbering follows (created_at, id).
 	var firstSeq int64
 	if err := pool.QueryRow(ctx, `SELECT seq FROM ledger_db.ledger_entries WHERE id = $1`, aEntries[0]).Scan(&firstSeq); err != nil || firstSeq != 1 {
 		t.Errorf("oldest entry seq = %d, err=%v, want 1", firstSeq, err)
 	}
 
-	// The unique constraint is the database-level guarantee that an account's seq is unique.
 	if _, err := pool.Exec(ctx, `UPDATE ledger_db.ledger_entries SET seq = 1 WHERE id = $1`, aEntries[2]); err == nil {
 		t.Error("duplicate (account_id, seq) was accepted, want a unique violation")
 	}

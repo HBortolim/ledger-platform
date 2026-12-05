@@ -14,14 +14,11 @@ import (
 	"github.com/HBortolim/ledger-platform/services/projection-service/internal/consumer"
 )
 
-// A failed apply used to leave its offset uncommitted while the loop moved on,
-// and a Kafka commit is a per-partition high-water mark -- so the next successful record on the
-// partition committed past the failed one, which was never redelivered. These tests fail on
-// that behaviour: the blocked wallet ended with no row, even after a consumer restart.
+// Regression: a failed apply's offset was committed past by the next record on the partition,
+// so the failed record was never redelivered.
 
-// blockWallet makes applies to wallet fail transiently: an uncommitted owner INSERT of its row
-// makes the consumer's upsert wait, and a short lock_timeout on projection_app turns the wait
-// into an error. Rolling back the returned transaction clears the fault.
+// blockWallet: an uncommitted owner INSERT plus a short lock_timeout makes applies fail until
+// the returned transaction rolls back.
 func blockWallet(t *testing.T, ctx context.Context, ownerDSN string, wallet uuid.UUID) pgx.Tx {
 	t.Helper()
 	conn, err := pgx.Connect(ctx, ownerDSN)
@@ -42,8 +39,7 @@ func blockWallet(t *testing.T, ctx context.Context, ownerDSN string, wallet uuid
 	return holder
 }
 
-// tickN ticks with a generous context: a fresh consumer spends the start of its first Tick
-// joining the group, which must not eat into the apply under test.
+// tickN's generous context leaves room for a fresh consumer to join the group.
 func tickN(c *consumer.LedgerPostedConsumer, n int) {
 	for i := 0; i < n; i++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -70,10 +66,6 @@ func committedOffset(t *testing.T, ctx context.Context, bootstrap, group string,
 	return o.At
 }
 
-// TestConsumer_FailedApply_StopsThePartitionAndRetries: two events on one partition, the first
-// failing transiently. The partition must stop at the first (the second, healthy one waits behind
-// it, nothing is committed past it), resume on its own once the fault clears -- no restart -- and a
-// later restart must not apply anything twice.
 func TestConsumer_FailedApply_StopsThePartitionAndRetries(t *testing.T) {
 	ownerDSN, appDSN := setupProjectionDB(t)
 	bootstrap := setupKafka(t) // one partition, so both events share it
@@ -94,7 +86,7 @@ func TestConsumer_FailedApply_StopsThePartitionAndRetries(t *testing.T) {
 	if err := c.Connect(); err != nil {
 		t.Fatalf("Connect() = %v", err)
 	}
-	tickN(c, 3) // each tick retries the first event and fails on the lock
+	tickN(c, 3)
 
 	if got := walletBalance(t, pool, healthy); got != "<no row>" {
 		t.Errorf("healthy wallet = %s while the event before it is failing, want <no row>: the partition moved past a failed record", got)
@@ -130,10 +122,6 @@ func TestConsumer_FailedApply_StopsThePartitionAndRetries(t *testing.T) {
 	}
 }
 
-// TestConsumer_FailedApply_OtherPartitionsKeepFlowing: stopping a partition must not stop the
-// consumer. Partition 0 holds a failing event and a healthy one behind it; partition 1 holds a
-// healthy event. Partition 1 applies while partition 0 waits; everything applies once the fault
-// clears.
 func TestConsumer_FailedApply_OtherPartitionsKeepFlowing(t *testing.T) {
 	ownerDSN, appDSN := setupProjectionDB(t)
 	bootstrap := setupKafka(t)

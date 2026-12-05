@@ -1,5 +1,16 @@
 package com.ledger.wallet.application.usecase;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.ledger.wallet.api.dto.CreateTransferRequest;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
 import com.ledger.wallet.domain.exception.DomainValidationException;
@@ -13,36 +24,26 @@ import com.ledger.wallet.infrastructure.ledger.LedgerUnavailableException;
 import com.ledger.wallet.infrastructure.ledger.PostPostingResult;
 import com.ledger.wallet.infrastructure.ledger.dto.LedgerPosting;
 import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
 @ExtendWith(MockitoExtension.class)
 class CreateTransferUseCaseTest {
 
     @Mock
     private WalletRepository walletRepository;
+
     @Mock
     private com.ledger.wallet.application.idempotency.IdempotencyService idempotencyService;
+
     @Mock
     private LedgerClient ledgerClient;
 
@@ -142,7 +143,8 @@ class CreateTransferUseCaseTest {
 
     private void stubValidWallets() {
         when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "BRL")));
-        when(walletRepository.getById(destinationId)).thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "BRL")));
+        when(walletRepository.getById(destinationId))
+                .thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "BRL")));
     }
 
     @Test
@@ -176,7 +178,8 @@ class CreateTransferUseCaseTest {
         stubValidWallets();
         UUID transactionId = UUID.randomUUID();
         Instant postedAt = Instant.now();
-        when(idempotencyService.begin(eq(userId), eq("key"), anyString())).thenReturn(new IdempotencyResult.New(transactionId));
+        when(idempotencyService.begin(eq(userId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.New(transactionId));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenReturn(new PostPostingResult.Posted(postedAt, List.of()));
 
@@ -192,7 +195,7 @@ class CreateTransferUseCaseTest {
         when(idempotencyService.begin(eq(userId), eq("key"), anyString()))
                 .thenReturn(new IdempotencyResult.Replay(201, "{\"cached\":true}"));
 
-        // No wallet stubbing needed either -- wait, validation runs first. Stub wallets valid.
+        // Validation runs first, so the wallets still need stubbing.
         stubValidWallets();
 
         TransferOutcome outcome = useCase.execute(request(sourceId, destinationId, "10.00"), "key", principal);
@@ -209,7 +212,8 @@ class CreateTransferUseCaseTest {
 
         assertThatExceptionOfType(DomainValidationException.class)
                 .isThrownBy(() -> useCase.execute(request(sourceId, destinationId, "10.00"), "key", principal))
-                .satisfies(ex -> assertThat(ex.getErrors().get(0).code()).isEqualTo(DomainErrorCode.IDEMPOTENCY_KEY_MISMATCH));
+                .satisfies(ex ->
+                        assertThat(ex.getErrors().get(0).code()).isEqualTo(DomainErrorCode.IDEMPOTENCY_KEY_MISMATCH));
 
         verifyNoInteractions(ledgerClient);
     }
@@ -217,7 +221,8 @@ class CreateTransferUseCaseTest {
     @Test
     void inProgress_recoveryFindsCommittedTransaction_completesAndReturns201() {
         stubValidWallets();
-        when(idempotencyService.begin(eq(userId), eq("key"), anyString())).thenReturn(new IdempotencyResult.InProgress());
+        when(idempotencyService.begin(eq(userId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.InProgress());
         UUID transactionId = com.ledger.wallet.application.idempotency.IdempotencyKeys.transactionId(userId, "key");
         Instant postedAt = Instant.now();
         when(ledgerClient.getTransaction(transactionId))
@@ -232,7 +237,8 @@ class CreateTransferUseCaseTest {
     @Test
     void inProgress_recoveryFindsNothing_throwsTransferInProgress() {
         stubValidWallets();
-        when(idempotencyService.begin(eq(userId), eq("key"), anyString())).thenReturn(new IdempotencyResult.InProgress());
+        when(idempotencyService.begin(eq(userId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.InProgress());
         UUID transactionId = com.ledger.wallet.application.idempotency.IdempotencyKeys.transactionId(userId, "key");
         when(ledgerClient.getTransaction(transactionId)).thenReturn(Optional.empty());
 
@@ -247,7 +253,8 @@ class CreateTransferUseCaseTest {
         stubValidWallets();
         UUID transactionId = UUID.randomUUID();
         Instant originalPostedAt = Instant.now().minusSeconds(30);
-        when(idempotencyService.begin(eq(userId), eq("key"), anyString())).thenReturn(new IdempotencyResult.New(transactionId));
+        when(idempotencyService.begin(eq(userId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.New(transactionId));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenReturn(new PostPostingResult.AlreadyPosted(
                         new LedgerPosting(transactionId, "TRANSFER", "test", originalPostedAt, List.of())));
@@ -263,7 +270,8 @@ class CreateTransferUseCaseTest {
     void rejectedByLedger_returns422AndCompletes() {
         stubValidWallets();
         UUID transactionId = UUID.randomUUID();
-        when(idempotencyService.begin(eq(userId), eq("key"), anyString())).thenReturn(new IdempotencyResult.New(transactionId));
+        when(idempotencyService.begin(eq(userId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.New(transactionId));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenReturn(new PostPostingResult.Rejected(DomainErrorCode.INSUFFICIENT_FUNDS, "not enough balance"));
 
@@ -278,7 +286,8 @@ class CreateTransferUseCaseTest {
     void rejectedByLedgerWithDailyLimitExceeded_returns422AndCompletes() {
         stubValidWallets();
         UUID transactionId = UUID.randomUUID();
-        when(idempotencyService.begin(eq(userId), eq("key"), anyString())).thenReturn(new IdempotencyResult.New(transactionId));
+        when(idempotencyService.begin(eq(userId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.New(transactionId));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenReturn(new PostPostingResult.Rejected(DomainErrorCode.DAILY_LIMIT_EXCEEDED, "daily cap exceeded"));
 
@@ -293,7 +302,8 @@ class CreateTransferUseCaseTest {
     void ledgerUnavailable_marksIdempotencyFailedAndRethrows() {
         stubValidWallets();
         UUID transactionId = UUID.randomUUID();
-        when(idempotencyService.begin(eq(userId), eq("key"), anyString())).thenReturn(new IdempotencyResult.New(transactionId));
+        when(idempotencyService.begin(eq(userId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.New(transactionId));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenThrow(new LedgerUnavailableException("down"));
 

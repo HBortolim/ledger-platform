@@ -20,11 +20,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
-// setupProjectionDB spins an ephemeral Postgres container via dockertest,
-// applies services/projection-service/migrations/ against it as the owner
-// role (`ledger`), and returns both the owner DSN (migrations, schema
-// assertions) and the app DSN (the restricted `projection_app` role the
-// service actually runs as).
+// setupProjectionDB returns the owner DSN and the restricted projection_app DSN the service runs as.
 func setupProjectionDB(t *testing.T) (ownerDSN, appDSN string) {
 	t.Helper()
 
@@ -77,15 +73,8 @@ func setupProjectionDB(t *testing.T) (ownerDSN, appDSN string) {
 	return ownerDSN, appDSN
 }
 
-// seedLedgerSchema creates the minimal ledger_db schema and ledger_entries table
-// that the Projection Service reads from (migration 0004's grant, and Rebuild).
-//
-// ledger_db belongs to the Ledger Service and is normally created by ITS
-// migrations, which never run in this container -- so it must be created here,
-// BEFORE the projection migrations, or 0004 fails on a missing schema. The
-// authoritative DDL is services/ledger-service/migrations/0001_ledger_schema.up.sql;
-// this keeps its CHECK constraints (so fixtures cannot be more permissive than
-// production) and drops the FK to ledger_transactions, which nothing here reads.
+// seedLedgerSchema stands in for the Ledger Service's migrations. It keeps their CHECK constraints
+// so fixtures are no more permissive than production, and drops the unused FK.
 func seedLedgerSchema(t *testing.T, ownerDSN string) {
 	t.Helper()
 
@@ -114,11 +103,7 @@ func seedLedgerSchema(t *testing.T, ownerDSN string) {
 	}
 }
 
-// setupKafka spins an ephemeral single-node KRaft Kafka broker via dockertest
-// and returns its host-reachable bootstrap address, with ledger.posted.v1
-// pre-created. KRaft's advertised listener must be known at container boot,
-// so this binds a fixed host port rather than using dockertest's dynamic
-// port assignment.
+// setupKafka binds a fixed host port: KRaft's advertised listener must be known at boot.
 func setupKafka(t *testing.T) (bootstrap string) {
 	t.Helper()
 
@@ -191,8 +176,6 @@ func setupKafka(t *testing.T) (bootstrap string) {
 	return bootstrap
 }
 
-// connectPool opens a pgxpool.Pool against dsn, closed automatically at test
-// cleanup.
 func connectPool(t *testing.T, dsn string) *pgxpool.Pool {
 	t.Helper()
 	pool, err := pgxpool.New(context.Background(), dsn)
@@ -203,16 +186,14 @@ func connectPool(t *testing.T, dsn string) *pgxpool.Pool {
 	return pool
 }
 
-// entryFixture is one entry in a produceLedgerPosted payload.
 type entryFixture struct {
 	EntryID   uuid.UUID
 	AccountID uuid.UUID
-	EntryType string // DEBIT | CREDIT
-	Amount    string // 2dp string, e.g. "100.00"
-	// Seq is the entry's per-account sequence number. Zero means "the next number for this
-	// account", assigned by the helper so tests that do not care about ordering stay terse.
+	EntryType string
+	Amount    string
+	// Seq zero means "the next number for this account".
 	Seq int64
-	// V1 simulates an event published before seq existed: no seq on the wire (schemaVersion 1).
+	// V1 sends a schemaVersion 1 event, with no seq.
 	V1 bool
 }
 
@@ -221,7 +202,6 @@ var (
 	autoSeq   = map[uuid.UUID]int64{}
 )
 
-// nextAutoSeq hands out 1, 2, 3, ... per account across the helper's calls.
 func nextAutoSeq(account uuid.UUID) int64 {
 	autoSeqMu.Lock()
 	defer autoSeqMu.Unlock()
@@ -229,11 +209,6 @@ func nextAutoSeq(account uuid.UUID) int64 {
 	return autoSeq[account]
 }
 
-// produceLedgerPosted publishes a LEDGER_POSTED message to bootstrap using
-// the exact §7.2 envelope the Ledger Service's outbox produces (see
-// services/ledger-service/internal/repository/posting.go, ledgerPostedPayload).
-// Producing directly, rather than routing through a real ledger-service
-// instance, keeps this suite independent of ledger internals.
 func produceLedgerPosted(t *testing.T, bootstrap string, transactionID uuid.UUID, occurredAt time.Time, entries []entryFixture, traceparent string) {
 	t.Helper()
 	produceRecord(t, bootstrap, &kgo.Record{
@@ -244,7 +219,6 @@ func produceLedgerPosted(t *testing.T, bootstrap string, transactionID uuid.UUID
 	}, false)
 }
 
-// ledgerPostedBody builds the §7.3 LEDGER_POSTED envelope the Ledger Service's outbox produces.
 func ledgerPostedBody(t *testing.T, transactionID uuid.UUID, occurredAt time.Time, entries []entryFixture) []byte {
 	t.Helper()
 	type entryPayload struct {
@@ -292,8 +266,6 @@ func ledgerPostedBody(t *testing.T, transactionID uuid.UUID, occurredAt time.Tim
 	return body
 }
 
-// produceLedgerPostedToPartition publishes like produceLedgerPosted but to an explicit
-// partition, for tests that need to place events on specific partitions.
 func produceLedgerPostedToPartition(t *testing.T, bootstrap string, partition int32, entries []entryFixture) {
 	t.Helper()
 	txID := uuid.New()
@@ -312,7 +284,6 @@ func traceHeaders(traceparent string) []kgo.RecordHeader {
 	return []kgo.RecordHeader{{Key: "traceparent", Value: []byte(traceparent)}}
 }
 
-// produceRecord synchronously produces one record; manual honours rec.Partition.
 func produceRecord(t *testing.T, bootstrap string, rec *kgo.Record, manual bool) {
 	t.Helper()
 	opts := []kgo.Opt{kgo.SeedBrokers(bootstrap), kgo.ClientID("test-producer")}

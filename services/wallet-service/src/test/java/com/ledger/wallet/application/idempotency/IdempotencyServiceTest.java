@@ -1,18 +1,17 @@
 package com.ledger.wallet.application.idempotency;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.ledger.wallet.domain.model.IdempotencyRecord;
 import com.ledger.wallet.domain.model.IdempotencyStatus;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.junit.jupiter.api.Test;
-import org.springframework.dao.DuplicateKeyException;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DuplicateKeyException;
 
 class IdempotencyServiceTest {
 
@@ -50,7 +49,8 @@ class IdempotencyServiceTest {
 
         IdempotencyResult result = service.begin(userId, "key-2", FINGERPRINT);
 
-        assertThat(result).isEqualTo(new IdempotencyResult.Replay(201, "{\"transferId\": \"abc\",  \"status\":\"COMPLETED\"}"));
+        assertThat(result)
+                .isEqualTo(new IdempotencyResult.Replay(201, "{\"transferId\": \"abc\",  \"status\":\"COMPLETED\"}"));
     }
 
     @Test
@@ -149,8 +149,14 @@ class IdempotencyServiceTest {
         Instant past = Instant.now().minus(1, ChronoUnit.HOURS);
 
         repository.replaceWithPending(new IdempotencyRecord(
-                "key-7", userId, FINGERPRINT, IdempotencyStatus.COMPLETED,
-                201, "{}", past.minus(24, ChronoUnit.HOURS), past));
+                "key-7",
+                userId,
+                FINGERPRINT,
+                IdempotencyStatus.COMPLETED,
+                201,
+                "{}",
+                past.minus(24, ChronoUnit.HOURS),
+                past));
 
         IdempotencyResult result = service.begin(userId, "key-7", FINGERPRINT);
 
@@ -165,8 +171,14 @@ class IdempotencyServiceTest {
         Instant longAgo = Instant.now().minus(2, ChronoUnit.HOURS);
 
         repository.insertPending(new IdempotencyRecord(
-                "key-8", userId, FINGERPRINT, IdempotencyStatus.PENDING,
-                null, null, longAgo, longAgo.plus(24, ChronoUnit.HOURS)));
+                "key-8",
+                userId,
+                FINGERPRINT,
+                IdempotencyStatus.PENDING,
+                null,
+                null,
+                longAgo,
+                longAgo.plus(24, ChronoUnit.HOURS)));
         repository.failStalePending(Instant.now().minus(60, ChronoUnit.SECONDS));
 
         IdempotencyResult result = service.begin(userId, "key-8", FINGERPRINT);
@@ -179,8 +191,6 @@ class IdempotencyServiceTest {
         InMemoryIdempotencyRepository real = new InMemoryIdempotencyRepository();
         UUID userId = UUID.randomUUID();
 
-        // Simulates two callers finding no record and racing to insertPending: the winner's
-        // row actually lands, and our own insert attempt throws DuplicateKeyException.
         IdempotencyRepository racy = new IdempotencyRepository() {
             private boolean firstInsert = true;
 
@@ -229,8 +239,6 @@ class IdempotencyServiceTest {
 
         IdempotencyResult result = service.begin(userId, "race-key", FINGERPRINT);
 
-        // Nobody ever completes the winner's row, so we time out into InProgress --
-        // the important thing is we didn't blow up with an uncaught DuplicateKeyException.
         assertThat(result).isInstanceOf(IdempotencyResult.InProgress.class);
     }
 
@@ -271,7 +279,9 @@ class IdempotencyServiceTest {
 
         service.begin(userId, "metrics-key-new", FINGERPRINT);
 
-        assertThat(meterRegistry.counter("wallet_idempotency_hits_total", "result", "new").count())
+        assertThat(meterRegistry
+                        .counter("wallet_idempotency_hits_total", "result", "new")
+                        .count())
                 .isEqualTo(1.0);
     }
 
@@ -286,7 +296,9 @@ class IdempotencyServiceTest {
         service.complete(userId, "metrics-key-replay", 201, "{}");
         service.begin(userId, "metrics-key-replay", FINGERPRINT);
 
-        assertThat(meterRegistry.counter("wallet_idempotency_hits_total", "result", "replay").count())
+        assertThat(meterRegistry
+                        .counter("wallet_idempotency_hits_total", "result", "replay")
+                        .count())
                 .isEqualTo(1.0);
     }
 
@@ -300,7 +312,9 @@ class IdempotencyServiceTest {
         service.begin(userId, "metrics-key-mismatch", FINGERPRINT);
         service.begin(userId, "metrics-key-mismatch", OTHER_FINGERPRINT);
 
-        assertThat(meterRegistry.counter("wallet_idempotency_hits_total", "result", "mismatch").count())
+        assertThat(meterRegistry
+                        .counter("wallet_idempotency_hits_total", "result", "mismatch")
+                        .count())
                 .isEqualTo(1.0);
     }
 
@@ -314,7 +328,10 @@ class IdempotencyServiceTest {
         service.begin(userId, "metrics-key-inprogress", FINGERPRINT);
         service.begin(userId, "metrics-key-inprogress", FINGERPRINT); // times out -> InProgress
 
-        assertThat(meterRegistry.find("wallet_idempotency_hits_total").tag("result", "in_progress").counter())
+        assertThat(meterRegistry
+                        .find("wallet_idempotency_hits_total")
+                        .tag("result", "in_progress")
+                        .counter())
                 .isNull();
     }
 }

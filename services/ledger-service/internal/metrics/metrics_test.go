@@ -1,4 +1,3 @@
-// services/ledger-service/internal/metrics/metrics_test.go
 package metrics
 
 import (

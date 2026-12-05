@@ -22,9 +22,6 @@ func NewRebuildRepository(pool *pgxpool.Pool) *RebuildRepository {
 	return &RebuildRepository{pool: pool}
 }
 
-// Rebuild discards a wallet's cached balance and recomputes it from the
-// authoritative ledger (SPEC.md §9.7). The projection is derivable, so
-// recovery is replay, never a manual correction.
 func (r *RebuildRepository) Rebuild(ctx context.Context, walletID uuid.UUID) (domain.RebuildResult, error) {
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -32,16 +29,12 @@ func (r *RebuildRepository) Rebuild(ctx context.Context, walletID uuid.UUID) (do
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
-	// Lock the wallet's row BEFORE reading the ledger, creating it first if it does not exist yet
-	// (sequence.LockWallet) so there is always a row to lock. A concurrent consumer apply for this
-	// wallet then blocks on this same row until we commit and re-reads last_seq, which is the
-	// watermark we are about to write: it skips what our ledger read already covers and applies
-	// anything newer on top. Replay is therefore exact even while the consumer lags.
+	// Lock before reading the ledger: a concurrent apply then waits for our watermark and only
+	// applies what our read did not cover.
 	if _, err := sequence.LockWallet(ctx, tx, walletID); err != nil {
 		return domain.RebuildResult{}, err
 	}
 
-	// seq is the true per-wallet order: (created_at, id) was only a best effort.
 	rows, err := tx.Query(ctx, `
 		SELECT id, entry_type, amount::text, seq
 		  FROM ledger_db.ledger_entries
@@ -82,7 +75,6 @@ func (r *RebuildRepository) Rebuild(ctx context.Context, walletID uuid.UUID) (do
 	}
 	rows.Close()
 
-	// Replace the row's values (not merge) and set the watermark to the highest seq replayed.
 	var rebuiltAt time.Time
 	if err := tx.QueryRow(ctx, `
 		UPDATE projection_db.wallet_balances
@@ -97,8 +89,7 @@ func (r *RebuildRepository) Rebuild(ctx context.Context, walletID uuid.UUID) (do
 		return domain.RebuildResult{}, fmt.Errorf("write rebuilt balance for wallet %s: %w", walletID, err)
 	}
 
-	// Parked entries at or below the watermark are covered by the replay: discard them. Those
-	// that are now contiguous with it are applied by the same drain the consumer uses.
+	// Parked entries at or below the watermark are covered by the replay.
 	if _, err := tx.Exec(ctx,
 		`DELETE FROM projection_db.pending_entries WHERE wallet_id = $1 AND seq <= $2`,
 		walletID, lastSeq); err != nil {

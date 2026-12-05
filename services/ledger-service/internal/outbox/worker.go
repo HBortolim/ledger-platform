@@ -38,9 +38,7 @@ func NewWorker(pool *pgxpool.Pool, producer *kgo.Client) *Worker {
 	return &Worker{pool: pool, producer: producer}
 }
 
-// Run blocks until ctx is cancelled, then returns nil. It does not close the
-// producer — the caller owns the kgo.Client and flushes/closes it after Run
-// returns.
+// Run does not close the producer; the caller owns the kgo.Client.
 func (w *Worker) Run(ctx context.Context) error {
 	pollTicker := time.NewTicker(pollInterval)
 	defer pollTicker.Stop()
@@ -72,8 +70,7 @@ type outboxRow struct {
 	headers []byte
 }
 
-// Poll drains up to batchSize unpublished outbox rows to Kafka in one pass.
-// Exported so tests can invoke a single tick deterministically.
+// Poll is exported so tests can run a single tick deterministically.
 func (w *Worker) Poll(ctx context.Context) error {
 	dbtx, err := w.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -144,10 +141,8 @@ func (w *Worker) Poll(ctx context.Context) error {
 		return dbtx.Commit(ctx)
 	}
 
-	// Bound the produce call: franz-go's default idempotent producer retries
-	// indefinitely, and without a timeout here a Kafka outage would block
-	// this tick (and the row lock held by dbtx) forever instead of failing
-	// fast so the next tick can retry
+	// franz-go's idempotent producer retries forever; without this a Kafka outage would hold
+	// the tick and its row locks indefinitely.
 	produceCtx, produceCancel := context.WithTimeout(ctx, produceTimeout)
 	defer produceCancel()
 	results := w.producer.ProduceSync(produceCtx, records...)
@@ -179,8 +174,7 @@ func (w *Worker) Poll(ctx context.Context) error {
 	return dbtx.Commit(ctx)
 }
 
-// Sweep deletes published outbox rows older than the 7-day retention window.
-// Exported so tests can invoke it directly rather than waiting on a ticker.
+// Sweep deletes published rows older than the 7-day retention window.
 func (w *Worker) Sweep(ctx context.Context) error {
 	tag, err := w.pool.Exec(ctx, `
 		DELETE FROM ledger_db.outbox
@@ -207,8 +201,7 @@ func (w *Worker) reportDepth(ctx context.Context) {
 	metrics.OutboxDepth.Set(depth)
 }
 
-// classifyProduceErr maps franz-go produce errors to a small, low-cardinality
-// reason label — never raw error text, per SPEC.md §7.3's cardinality note.
+// classifyProduceErr returns a low-cardinality label, never raw error text.
 func classifyProduceErr(err error) string {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):

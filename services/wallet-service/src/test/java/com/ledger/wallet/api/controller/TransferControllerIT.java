@@ -1,5 +1,14 @@
 package com.ledger.wallet.api.controller;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.ledger.wallet.api.dto.CreateTransferRequest;
@@ -12,6 +21,10 @@ import com.ledger.wallet.infrastructure.idempotency.IdempotencyJanitor;
 import com.ledger.wallet.support.BaseIntegrationTest;
 import com.ledger.wallet.support.JwtTestHelper;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,22 +32,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.UUID;
-
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.matching;
-import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-
-// TST-INT-1's Wallet-Service half (overview decision #5): WireMock stands in for the Ledger
-// Service; "ledger rows exist" is TST-E2E-1's job against the real compose stack.
+// WireMock stands in for the Ledger Service; real ledger rows are TST-E2E-1's job.
 class TransferControllerIT extends BaseIntegrationTest {
 
     private static final WireMockServer LEDGER = new WireMockServer(0);
@@ -68,13 +66,17 @@ class TransferControllerIT extends BaseIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currency\":\"BRL\"}"))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return objectMapper.readTree(body).get("walletId").asText();
     }
 
     private void stubPosted(String transactionId) {
         LEDGER.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withStatus(201).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {"transactionId":"%s","type":"TRANSFER","postedAt":"2026-05-19T14:23:00.123Z","entries":[]}
                                 """.formatted(transactionId))));
@@ -119,7 +121,9 @@ class TransferControllerIT extends BaseIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         String second = mockMvc.perform(post("/transfers")
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(userId))
@@ -127,7 +131,9 @@ class TransferControllerIT extends BaseIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         assertThat(second).isEqualTo(first);
         LEDGER.verify(1, postRequestedFor(urlEqualTo("/ledger/postings")));
@@ -156,9 +162,13 @@ class TransferControllerIT extends BaseIntegrationTest {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors[0].code").value("IDEMPOTENCY_KEY_MISMATCH"));
 
-        assertThat(meterRegistry.counter("wallet_idempotency_hits_total", "result", "mismatch").count())
+        assertThat(meterRegistry
+                        .counter("wallet_idempotency_hits_total", "result", "mismatch")
+                        .count())
                 .isGreaterThanOrEqualTo(1.0);
-        assertThat(meterRegistry.counter("wallet_idempotency_hits_total", "result", "new").count())
+        assertThat(meterRegistry
+                        .counter("wallet_idempotency_hits_total", "result", "new")
+                        .count())
                 .isGreaterThanOrEqualTo(1.0);
     }
 
@@ -172,16 +182,19 @@ class TransferControllerIT extends BaseIntegrationTest {
         CreateTransferRequest req = new CreateTransferRequest(
                 UUID.fromString(source), UUID.fromString(destination), new BigDecimal("100.00"), null);
         String fingerprint = RequestFingerprint.of(req);
-        // Deliberately stale (> IdempotencyJanitor's 60s PENDING_TIMEOUT) so the
-        // sweep below actually flips this row -- PENDING itself is never "stale"
-        // to IdempotencyService.begin, regardless of age; only the janitor cares.
+        // Older than the janitor's 60 s timeout; begin() never treats PENDING as stale by itself.
         Instant longAgo = Instant.now().minus(2, ChronoUnit.HOURS);
         idempotencyRepository.insertPending(new IdempotencyRecord(
-                key, userId, fingerprint, IdempotencyStatus.PENDING, null, null, longAgo, longAgo.plus(24, ChronoUnit.HOURS)));
+                key,
+                userId,
+                fingerprint,
+                IdempotencyStatus.PENDING,
+                null,
+                null,
+                longAgo,
+                longAgo.plus(24, ChronoUnit.HOURS)));
 
-        // No WireMock stub for GET /admin/ledger/transactions/{id}: the unmatched
-        // request 404s by default, which recoverFromInProgress correctly treats as
-        // "nothing to recover" -> TransferInProgressException -> 409.
+        // Unstubbed lookup 404s, so there is nothing to recover -> 409.
         mockMvc.perform(post("/transfers")
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(userId))
                         .header("Idempotency-Key", key)
@@ -217,7 +230,9 @@ class TransferControllerIT extends BaseIntegrationTest {
 
         UUID transactionId = IdempotencyKeys.transactionId(userId, key);
         LEDGER.stubFor(get(urlEqualTo("/admin/ledger/transactions/" + transactionId))
-                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {"transactionId":"%s","type":"TRANSFER","postedAt":"2026-05-19T14:23:00.123Z","entries":[]}
                                 """.formatted(transactionId))));
@@ -240,7 +255,8 @@ class TransferControllerIT extends BaseIntegrationTest {
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(userId))
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(transferBody(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "10.5")))
+                        .content(transferBody(
+                                UUID.randomUUID().toString(), UUID.randomUUID().toString(), "10.5")))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors[0].code").value("INVALID_AMOUNT"));
     }
@@ -253,7 +269,8 @@ class TransferControllerIT extends BaseIntegrationTest {
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(userId))
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(transferBody(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "100")))
+                        .content(transferBody(
+                                UUID.randomUUID().toString(), UUID.randomUUID().toString(), "100")))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors[0].code").value("INVALID_AMOUNT"));
     }
@@ -293,7 +310,9 @@ class TransferControllerIT extends BaseIntegrationTest {
         String source = createWallet(userId);
         String destination = createWallet(UUID.randomUUID());
         LEDGER.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withStatus(422).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(422)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("{\"code\":\"INSUFFICIENT_FUNDS\",\"message\":\"insufficient balance\"}")));
 
         mockMvc.perform(post("/transfers")
@@ -310,9 +329,8 @@ class TransferControllerIT extends BaseIntegrationTest {
         UUID userId = UUID.randomUUID();
         String source = createWallet(userId);
         String destination = createWallet(UUID.randomUUID());
-        // Simulate the Ledger Service being unreachable without stopping the shared WireMock
-        // instance: LEDGER.stop() would force a rebind to a new random port on the next start(),
-        // permanently orphaning the RestClient bean Spring already built with the old base URL.
+        // Not LEDGER.stop(): a restart rebinds to a new random port, orphaning the RestClient
+        // bean the cached Spring context already built.
         LEDGER.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlEqualTo("/ledger/postings"))
                 .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
 

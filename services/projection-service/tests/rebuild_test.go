@@ -14,9 +14,6 @@ import (
 	"github.com/HBortolim/ledger-platform/services/projection-service/internal/repository"
 )
 
-// insertLedgerEntry writes one ledger_db.ledger_entries row as the owner role -- the way the
-// Ledger Service would have -- and returns its id. createdAt is explicit so a test controls
-// the replay order rather than depending on the insertion clock.
 func insertLedgerEntry(t *testing.T, owner *pgxpool.Pool, accountID uuid.UUID, entryType, amount string, createdAt time.Time) uuid.UUID {
 	t.Helper()
 	id := uuid.New()
@@ -24,8 +21,6 @@ func insertLedgerEntry(t *testing.T, owner *pgxpool.Pool, accountID uuid.UUID, e
 	return id
 }
 
-// insertLedgerEntryWithID numbers the entry as the account's next (MAX(seq)+1), the way the
-// Ledger Service's Post would have.
 func insertLedgerEntryWithID(t *testing.T, owner *pgxpool.Pool, id, accountID uuid.UUID, entryType, amount string, createdAt time.Time) {
 	t.Helper()
 	_, err := owner.Exec(context.Background(), `
@@ -38,8 +33,6 @@ func insertLedgerEntryWithID(t *testing.T, owner *pgxpool.Pool, id, accountID uu
 	}
 }
 
-// insertLedgerEntrySeq writes an entry with an explicit seq, for tests where replay order must
-// disagree with insertion order and timestamps.
 func insertLedgerEntrySeq(t *testing.T, owner *pgxpool.Pool, accountID uuid.UUID, seq int64, entryType, amount string, createdAt time.Time) uuid.UUID {
 	t.Helper()
 	id := uuid.New()
@@ -53,7 +46,6 @@ func insertLedgerEntrySeq(t *testing.T, owner *pgxpool.Pool, accountID uuid.UUID
 	return id
 }
 
-// seedWalletBalance plants a projection row directly, standing in for a corrupted (or stale) one.
 func seedWalletBalance(t *testing.T, owner *pgxpool.Pool, walletID uuid.UUID, balance string) {
 	t.Helper()
 	_, err := owner.Exec(context.Background(),
@@ -64,7 +56,6 @@ func seedWalletBalance(t *testing.T, owner *pgxpool.Pool, walletID uuid.UUID, ba
 	}
 }
 
-// lastEntryID returns wallet_balances.last_entry_id, or nil when the column is NULL.
 func lastEntryID(t *testing.T, pool *pgxpool.Pool, walletID uuid.UUID) *uuid.UUID {
 	t.Helper()
 	var id *uuid.UUID
@@ -76,7 +67,6 @@ func lastEntryID(t *testing.T, pool *pgxpool.Pool, walletID uuid.UUID) *uuid.UUI
 	return id
 }
 
-// lastSeqOf returns wallet_balances.last_seq.
 func lastSeqOf(t *testing.T, pool *pgxpool.Pool, walletID uuid.UUID) int64 {
 	t.Helper()
 	var n int64
@@ -91,11 +81,7 @@ func equalUUIDPtr(got *uuid.UUID, want uuid.UUID) bool {
 	return got != nil && *got == want
 }
 
-// TestRebuild is the mechanism behind SPEC.md §9.7 / TST-E2E-6's unit-level twin. One Postgres
-// container is shared by the subtests; each uses fresh random wallet ids, so rows never collide.
-//
-// Rebuild runs as projection_app -- the role the service really runs as -- so every subtest also
-// proves migration 0004's SELECT grant is sufficient.
+// Runs as projection_app, so every subtest also proves migration 0004's grant is sufficient.
 func TestRebuild(t *testing.T) {
 	ownerDSN, appDSN := setupProjectionDB(t)
 	owner := connectPool(t, ownerDSN)
@@ -123,7 +109,6 @@ func TestRebuild(t *testing.T) {
 		if got.EntriesApplied != 2 {
 			t.Errorf("Result.EntriesApplied = %d, want 2", got.EntriesApplied)
 		}
-		// RebuiltAt comes from Postgres now() (§9.10): assert it is a plausible "just now", not zero.
 		if d := time.Since(got.RebuiltAt); d < -time.Minute || d > time.Minute {
 			t.Errorf("Result.RebuiltAt = %s, want within a minute of now", got.RebuiltAt)
 		}
@@ -132,12 +117,9 @@ func TestRebuild(t *testing.T) {
 		}
 	})
 
-	// Replay follows seq (the true per-wallet commit order), not created_at -- which is
-	// the transaction START time and can disagree with commit order -- and not the uuid.
+	// Replay follows seq: created_at is the transaction start time and can disagree with commit order.
 	t.Run("replay follows seq, not created_at or insertion order", func(t *testing.T) {
 		wallet := uuid.New()
-		// Inserted out of order, with timestamps that point the opposite way to seq: the entry
-		// with the HIGHEST seq has the EARLIEST created_at.
 		third := insertLedgerEntrySeq(t, owner, wallet, 3, "CREDIT", "1.00", base)
 		insertLedgerEntrySeq(t, owner, wallet, 1, "CREDIT", "1.00", base.Add(2*time.Minute))
 		insertLedgerEntrySeq(t, owner, wallet, 2, "CREDIT", "1.00", base.Add(time.Minute))
@@ -154,7 +136,6 @@ func TestRebuild(t *testing.T) {
 		}
 	})
 
-	// TST-E2E-6's unit-level twin: a wrong pre-existing row must be REPLACED, not merged.
 	t.Run("a corrupted row is replaced with the ledger-derived value", func(t *testing.T) {
 		wallet := uuid.New()
 		insertLedgerEntry(t, owner, wallet, "CREDIT", "500.00", base)
@@ -227,8 +208,6 @@ func TestRebuild(t *testing.T) {
 	t.Run("rebuilding one wallet leaves every other row alone", func(t *testing.T) {
 		wallet, bystander := uuid.New(), uuid.New()
 		insertLedgerEntry(t, owner, wallet, "CREDIT", "10.00", base)
-		// The bystander's row is deliberately "wrong"; it must survive untouched, because the
-		// rebuild endpoint is per-wallet by design (§9.7) -- there is no all-wallets variant.
 		seedWalletBalance(t, owner, bystander, "42.00")
 
 		if _, err := repo.Rebuild(ctx, wallet); err != nil {
@@ -280,10 +259,7 @@ func TestRebuild(t *testing.T) {
 	})
 }
 
-// TestRebuild_LedgerReadFailure_RollsBackTheDelete proves the transaction is atomic where it
-// matters: Rebuild DELETEs the old row BEFORE it reads the ledger, so if the read fails the
-// delete must roll back. Otherwise an operator's failed rebuild would leave the wallet with NO
-// projection row at all -- worse than the corrupted one they were trying to fix.
+// A failed rebuild must not leave the wallet with no projection row at all.
 func TestRebuild_LedgerReadFailure_RollsBackTheDelete(t *testing.T) {
 	ownerDSN, appDSN := setupProjectionDB(t)
 	owner := connectPool(t, ownerDSN)
@@ -307,10 +283,6 @@ func TestRebuild_LedgerReadFailure_RollsBackTheDelete(t *testing.T) {
 	}
 }
 
-// TestRebuild_ThenLedgerEvent_AppliesOnTopExactlyOnce tests, end to end through the real consumer,
-// that after a rebuild:
-//   - a redelivery of an entry the rebuild already folded in is skipped (its seq is not above last_seq), and
-//   - an entry that arrives afterwards is applied on top, not dropped.
 func TestRebuild_ThenLedgerEvent_AppliesOnTopExactlyOnce(t *testing.T) {
 	ownerDSN, appDSN := setupProjectionDB(t)
 	bootstrap := setupKafka(t)
@@ -355,8 +327,6 @@ func TestRebuild_ThenLedgerEvent_AppliesOnTopExactlyOnce(t *testing.T) {
 	}
 	t.Cleanup(c.Close)
 
-	// 100.00 (rebuilt) + 25.00 (new). A double-applied redelivery would give 225.00 and never
-	// settle on 125.00; a dropped new entry would stick at 100.00.
 	tickUntil(t, c, func() bool { return walletBalance(t, app, wallet) == "125.00" })
 
 	if id := lastEntryID(t, app, wallet); !equalUUIDPtr(id, fresh) {

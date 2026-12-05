@@ -56,8 +56,7 @@ class RequestFingerprintTest {
 
     @Test
     void amountScale_100_and_100_00_produceDifferentFingerprints() {
-        // BigDecimal.toPlainString() distinguishes "100" from "100.00" -- deliberately
-        // stricter than numeric equality, since the two didn't arrive as the same JSON bytes.
+        // Deliberately stricter than numeric equality.
         UUID source = UUID.randomUUID();
         UUID destination = UUID.randomUUID();
 
@@ -77,8 +76,6 @@ class RequestFingerprintTest {
 
     @Test
     void differentDescription_sameWalletsAndAmount_producesSameFingerprint() {
-        // description doesn't affect the ledger posting (source/dest/amount do) -- varying it
-        // alone must not trip AC-5.13's IDEMPOTENCY_KEY_MISMATCH on an otherwise-identical retry.
         UUID source = UUID.randomUUID();
         UUID destination = UUID.randomUUID();
 
@@ -133,8 +130,6 @@ class RequestFingerprintTest {
 
     @Test
     void depositAndWithdrawal_sameWalletAndAmount_produceDifferentFingerprints() {
-        // Same wallet + amount happening to coincide between a deposit and a withdrawal must
-        // never collide on a reused Idempotency-Key -- the "type" discriminator prevents that.
         UUID wallet = UUID.randomUUID();
 
         CreateDepositRequest deposit = new CreateDepositRequest(wallet, new BigDecimal("100.00"), null);

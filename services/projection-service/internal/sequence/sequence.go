@@ -1,6 +1,4 @@
-// Package sequence applies ledger entries to a wallet's projected balance exactly once, using
-// the ledger's per-account entry number. It is shared by the consumer
-// and by the rebuild so there is one apply rule and one drain implementation.
+// Package sequence is shared by the consumer and the rebuild so there is one apply rule (ADR-0017).
 package sequence
 
 import (
@@ -13,7 +11,6 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// Decision is what to do with an entry given the wallet's watermark.
 type Decision int
 
 const (
@@ -34,7 +31,6 @@ func (d Decision) String() string {
 	return "unknown"
 }
 
-// Decide is the whole dedupe rule: an integer comparison.
 func Decide(seq, lastSeq int64) Decision {
 	switch {
 	case seq <= lastSeq:
@@ -46,17 +42,13 @@ func Decide(seq, lastSeq int64) Decision {
 	}
 }
 
-// Outcome reports what ApplyEntry did.
 type Outcome struct {
-	Applied int  // entries applied to the balance, including parked ones drained afterwards
-	Parked  bool // the entry was newly parked (false for a redelivery of an already-parked entry)
+	Applied int  // includes parked entries drained afterwards
+	Parked  bool // false for a redelivery of an already-parked entry
 }
 
-// ApplyEntry applies one entry to walletID inside tx, following ADR-0017:
-// it locks the wallet's row, then skips, applies (and drains) or parks the entry.
 func ApplyEntry(ctx context.Context, tx pgx.Tx, walletID, entryID uuid.UUID, seq int64, delta decimal.Decimal) (Outcome, error) {
-	// Lock first. Without the lock two consumer instances (or the consumer and a rebuild) can
-	// both read last_seq = 4 and both apply seq = 5.
+	// Without the lock, two appliers could both read last_seq = 4 and both apply seq = 5.
 	lastSeq, err := LockWallet(ctx, tx, walletID)
 	if err != nil {
 		return Outcome{}, err
@@ -87,7 +79,6 @@ func ApplyEntry(ctx context.Context, tx pgx.Tx, walletID, entryID uuid.UUID, seq
 	return Outcome{Applied: 1 + drained}, nil
 }
 
-// LockWallet makes sure the wallet has a row and returns its last_seq with the row locked.
 func LockWallet(ctx context.Context, tx pgx.Tx, walletID uuid.UUID) (lastSeq int64, err error) {
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO projection_db.wallet_balances (wallet_id, balance, last_seq)
@@ -103,7 +94,6 @@ func LockWallet(ctx context.Context, tx pgx.Tx, walletID uuid.UUID) (lastSeq int
 	return lastSeq, nil
 }
 
-// advance adds delta to the balance and moves the watermark to seq in one statement.
 func advance(ctx context.Context, tx pgx.Tx, walletID, entryID uuid.UUID, seq int64, delta decimal.Decimal) error {
 	if _, err := tx.Exec(ctx, `
 		UPDATE projection_db.wallet_balances
@@ -118,8 +108,7 @@ func advance(ctx context.Context, tx pgx.Tx, walletID, entryID uuid.UUID, seq in
 	return nil
 }
 
-// Drain applies parked entries that have become contiguous with lastSeq, in order, and returns
-// how many it applied. The caller must hold the wallet's row lock, in the same transaction.
+// Drain requires the caller to hold the wallet's row lock in the same transaction.
 func Drain(ctx context.Context, tx pgx.Tx, walletID uuid.UUID, lastSeq int64) (int, error) {
 	drained := 0
 	for {

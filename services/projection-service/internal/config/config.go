@@ -13,8 +13,6 @@ type Config struct {
 	KafkaGroupID string
 	AppPort      string
 
-	// PendingEntryAlertAfter is how long an entry may sit in pending_entries before the consumer
-	// logs an error naming the wallet and the missing seq.
 	PendingEntryAlertAfter time.Duration
 }
 

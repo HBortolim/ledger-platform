@@ -1,4 +1,3 @@
-// services/ledger-service/internal/service/posting_internal_test.go
 package service
 
 import (

@@ -22,14 +22,11 @@ func NewRebuildService(repo RebuildRepository) *RebuildService {
 	return &RebuildService{repo: repo}
 }
 
-// Rebuild delegates to the repository and makes the outcome observable. That is all this
-// layer adds: no policy, no auth, no audit -- those belong to the Wallet Service (ADR-0016).
 func (s *RebuildService) Rebuild(ctx context.Context, walletID uuid.UUID) (domain.RebuildResult, error) {
 	result, err := s.repo.Rebuild(ctx, walletID)
 	if err != nil {
 		metrics.RebuildsTotal.WithLabelValues("error").Inc()
-		// The handler deliberately returns a generic 503 (no internals in the body), so this
-		// line is the only place the cause of a failed rebuild is ever recorded.
+		// The handler returns a generic 503, so this is the only record of the cause.
 		slog.ErrorContext(ctx, "projection rebuild failed",
 			slog.String("wallet_id", walletID.String()),
 			slog.Any("error", err))
@@ -37,7 +34,6 @@ func (s *RebuildService) Rebuild(ctx context.Context, walletID uuid.UUID) (domai
 	}
 
 	metrics.RebuildsTotal.WithLabelValues("ok").Inc()
-	// Mechanism-side counterpart of the Wallet Service's audit row.
 	slog.InfoContext(ctx, "projection rebuilt from ledger",
 		slog.String("wallet_id", result.WalletID.String()),
 		slog.Int("entries_applied", result.EntriesApplied),

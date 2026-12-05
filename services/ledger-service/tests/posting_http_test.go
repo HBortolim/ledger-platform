@@ -1,4 +1,3 @@
-// services/ledger-service/tests/posting_http_test.go
 package tests
 
 import (
@@ -18,14 +17,8 @@ import (
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/service"
 )
 
-// TestPostingHTTP exercises POST /ledger/postings and GET
-// /admin/ledger/transactions/:id end-to-end: real gin router, real
-// PostingService, real PostingRepository, real Postgres. This is the
-// SPEC.md §7.1 contract test.
-//
-// 503 (Postgres genuinely unavailable) is intentionally not exercised here;
-// killing a dockertest container mid-request is too flaky to be worth it.
-// That path is covered by internal/handler's unit tests with a fake service.
+// The 503 path is covered by internal/handler's unit tests: killing the container mid-request is
+// too flaky.
 func TestPostingHTTP(t *testing.T) {
 	_, appDSN := setupLedgerDB(t)
 	ctx := context.Background()

@@ -1,16 +1,15 @@
 package com.ledger.wallet.infrastructure.projection;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.github.tomakehurst.wiremock.WireMockServer;
+import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
-
-import java.time.Duration;
-import java.util.UUID;
-
-import static com.github.tomakehurst.wiremock.client.WireMock.*;
-import static org.junit.jupiter.api.Assertions.*;
 
 class ProjectionClientTest {
 
@@ -34,11 +33,10 @@ class ProjectionClientTest {
     @Test
     void rebuild_returns200_mapsToRebuildResult() {
         UUID walletId = UUID.randomUUID();
-        // Path parity with the Projection Service's own route: this is the
-        // assertion that catches a client hitting the wrong URL and still "succeeding" because
-        // WireMock happened to be stubbed loosely.
         wireMock.stubFor(post(urlEqualTo("/admin/projections/" + walletId + "/rebuild"))
-                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {
                                   "walletId": "%s",
@@ -46,8 +44,7 @@ class ProjectionClientTest {
                                   "entriesApplied": 2,
                                   "rebuiltAt": "2026-05-19T14:23:00.123Z"
                                 }
-                                """.formatted(walletId)))
-        );
+                                """.formatted(walletId))));
 
         var result = client.rebuild(walletId);
 
@@ -75,8 +72,6 @@ class ProjectionClientTest {
         assertThrows(ProjectionUnavailableException.class, () -> client.rebuild(walletId));
     }
 
-    // A connection failure (the Projection Service container is down) must degrade the same
-    // way an upstream error does -- never propagate a raw RestClient/network exception.
     @Test
     void rebuild_connectionFailure_throwsProjectionUnavailable() {
         wireMock.stop(); // nothing listening on this port now
@@ -84,13 +79,12 @@ class ProjectionClientTest {
         assertThrows(ProjectionUnavailableException.class, () -> client.rebuild(UUID.randomUUID()));
     }
 
-    // NFR-AVAIL-4 in spirit: the cause is preserved for logs, never swallowed.
     @Test
     void rebuild_connectionFailure_preservesCause() {
         wireMock.stop();
 
-        ProjectionUnavailableException ex = assertThrows(ProjectionUnavailableException.class,
-                () -> client.rebuild(UUID.randomUUID()));
+        ProjectionUnavailableException ex =
+                assertThrows(ProjectionUnavailableException.class, () -> client.rebuild(UUID.randomUUID()));
 
         assertNotNull(ex.getCause());
     }

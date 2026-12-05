@@ -16,8 +16,7 @@ import (
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/service"
 )
 
-// overlapProbe wraps the real repository and records how many passes are inside their
-// checks at once. A pass is "inside" from its first check to its last.
+// overlapProbe counts passes between their first and last check at the same time.
 type overlapProbe struct {
 	*repository.ReconciliationRepository
 	active, maxActive *atomic.Int32
@@ -56,10 +55,6 @@ func newSizedPool(t *testing.T, dsn string, maxConns int32) *pgxpool.Pool {
 	return pool
 }
 
-// TestReconciliationStress_ConcurrentPassesNeverOverlap fires many concurrent passes from two
-// "replicas" (two services, each over its own pool). The advisory lock must let exactly one
-// pass run its checks at a time, refuse the rest with ErrReconciliationInProgress, and leave no
-// lock behind.
 func TestReconciliationStress_ConcurrentPassesNeverOverlap(t *testing.T) {
 	f, _, appDSN := newReconFixture(t)
 	ctx := context.Background()
@@ -118,11 +113,7 @@ func TestReconciliationStress_ConcurrentPassesNeverOverlap(t *testing.T) {
 	}
 }
 
-// TestReconciliationStress_NoFalsePositivesUnderConcurrentPostings runs full passes in a loop
-// while writers commit deposits and transfers. Every pass must be clean: a posting commits its
-// header, entries and cached balances atomically, so no committed state is unbalanced. Check 2
-// is not exercised here (there is no consumer; the long grace hides every fresh entry) -- it
-// needs a live projection consumer, which the e2e suite covers.
+// Check 2 needs a live projection consumer, so the e2e suite covers it, not this test.
 func TestReconciliationStress_NoFalsePositivesUnderConcurrentPostings(t *testing.T) {
 	f, _, appDSN := newReconFixture(t)
 	ctx := context.Background()

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
-/** FR-6/FR-7: admin-only DEPOSIT and WITHDRAWAL, enforced by SecurityConfig (ROLE_ADMIN). */
+/** Admin-only, enforced by SecurityConfig. */
 @RestController
 public class ExternalMovementController {
 
@@ -28,8 +28,7 @@ public class ExternalMovementController {
     public ResponseEntity<String> createDeposit(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateDepositRequest request,
-            @AuthenticationPrincipal AuthenticatedUser principal
-    ) {
+            @AuthenticationPrincipal AuthenticatedUser principal) {
         TransferOutcome outcome = externalMovementUseCase.deposit(request, idempotencyKey, principal);
         return ResponseEntity.status(outcome.httpStatus())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -40,8 +39,7 @@ public class ExternalMovementController {
     public ResponseEntity<String> createWithdrawal(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateWithdrawalRequest request,
-            @AuthenticationPrincipal AuthenticatedUser principal
-    ) {
+            @AuthenticationPrincipal AuthenticatedUser principal) {
         TransferOutcome outcome = externalMovementUseCase.withdraw(request, idempotencyKey, principal);
         return ResponseEntity.status(outcome.httpStatus())
                 .contentType(MediaType.APPLICATION_JSON)

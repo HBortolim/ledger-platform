@@ -11,13 +11,8 @@ import java.util.Map;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * SHA-256 fingerprint over a canonical re-serialization of the bound request (stable field
- * order, {@link java.math.BigDecimal#toPlainString()} for the amount) so that whitespace or
- * key-order differences in the incoming JSON never defeat AC-5.12's replay check.
- *
- * <p>{@code description} is deliberately excluded: it doesn't affect the ledger posting (only
- * the wallets and amount do), so varying it alone must not trip AC-5.13's
- * IDEMPOTENCY_KEY_MISMATCH on an otherwise-identical retry.
+ * Hashes a canonical re-serialization, so JSON whitespace or key order cannot defeat replay.
+ * {@code description} is excluded: it does not affect the posting, so it must not cause a mismatch.
  */
 public final class RequestFingerprint {
 

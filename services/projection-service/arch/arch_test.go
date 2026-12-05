@@ -1,13 +1,4 @@
-// Package arch holds architecture tests: they read the import graph of the service and fail when a
-// package depends on something its layer must not see.
-//
-// The service follows ports and adapters in the usual Go form:
-//   - domain is pure (stdlib, uuid, decimal).
-//   - service holds the use cases and declares the ports it needs as interfaces (RebuildRepository).
-//     It never imports an adapter or a driver.
-//   - repository and sequence (driven adapters), consumer (Kafka driving adapter) and handler (HTTP
-//     driving adapter) implement or call those ports.
-//   - cmd/server is the only composition root that wires adapters together.
+// Package arch checks the service's import graph against its ports-and-adapters layering.
 package arch
 
 import "testing"
@@ -27,7 +18,6 @@ func concat(lists ...[]string) []string {
 }
 
 var rules = map[string]rule{
-	// Core.
 	"internal/domain": {
 		externalOnly: []string{"github.com/google/uuid", "github.com/shopspring/decimal"},
 	},
@@ -46,7 +36,6 @@ var rules = map[string]rule{
 		forbidden: httpLibs,
 	},
 
-	// Driven adapters.
 	"internal/repository": {
 		internal:  []string{"internal/domain", "internal/sequence"},
 		forbidden: concat(httpLibs, kafkaLibs),
@@ -61,7 +50,6 @@ var rules = map[string]rule{
 	"internal/metrics":       {forbidden: concat(httpLibs, dbLibs, kafkaLibs)},
 	"internal/observability": {forbidden: concat(httpLibs, dbLibs, kafkaLibs)},
 
-	// Composition root.
 	"cmd/server": {
 		internal: []string{
 			"internal/config", "internal/consumer", "internal/handler", "internal/logging",

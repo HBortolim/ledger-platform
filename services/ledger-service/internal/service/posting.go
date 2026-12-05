@@ -24,14 +24,12 @@ func NewPostingService(repo PostingRepository) *PostingService {
 	return &PostingService{repo: repo}
 }
 
-// PostEntryInput is one entry of a PostInput, free of gin/JSON types.
 type PostEntryInput struct {
 	AccountID uuid.UUID
 	EntryType string
 	Amount    string
 }
 
-// PostInput mirrors the validated HTTP request the handler builds.
 type PostInput struct {
 	TransactionID uuid.UUID
 	Type          string
@@ -39,11 +37,8 @@ type PostInput struct {
 	Entries       []PostEntryInput
 }
 
-// Post parses entry amounts, pre-checks the double-entry invariant
-// (SPEC.md §3.2 — application-side defense in depth ahead of the DB
-// trigger), and persists via the repository. On success it re-reads the
-// persisted transaction so the returned CreatedAt is Postgres's now(), not
-// this service's clock (SPEC.md §9.10).
+// Post re-reads the persisted transaction so CreatedAt is Postgres's now(), not this
+// service's clock (SPEC.md §9.10).
 func (s *PostingService) Post(ctx context.Context, in PostInput) (domain.LedgerTransaction, error) {
 	entries := make([]domain.LedgerEntry, len(in.Entries))
 	for i, e := range in.Entries {

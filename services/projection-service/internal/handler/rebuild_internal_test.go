@@ -36,7 +36,6 @@ func (f *fakeRebuildService) Rebuild(ctx context.Context, walletID uuid.UUID) (d
 	return f.result, f.err
 }
 
-// rebuildResponse is the documented 200 body.
 type rebuildResponse struct {
 	WalletID       string    `json:"walletId"`
 	Balance        string    `json:"balance"`
@@ -44,8 +43,6 @@ type rebuildResponse struct {
 	RebuiltAt      time.Time `json:"rebuiltAt"`
 }
 
-// postRebuild drives the route through the real router, so the path, the method and the
-// :walletId binding are all exercised -- not just the handler function in isolation.
 func postRebuild(t *testing.T, svc rebuildService, walletIDPath string) *httptest.ResponseRecorder {
 	t.Helper()
 	router := gin.New()
@@ -150,7 +147,6 @@ func TestRebuild_InvalidWalletID_Returns400AndNeverCallsTheService(t *testing.T)
 	}
 }
 
-// NFR-AVAIL-style degradation: a downstream failure is a 503, never a 500 or a stack trace.
 func TestRebuild_ServiceError_Returns503(t *testing.T) {
 	svc := &fakeRebuildService{err: errors.New("connection refused")}
 
@@ -161,8 +157,6 @@ func TestRebuild_ServiceError_Returns503(t *testing.T) {
 	}
 }
 
-// The body is read by the Wallet Service and possibly surfaced to an operator; internals
-// (hostnames, role names, SQL) must not leak through it.
 func TestRebuild_ServiceError_DoesNotLeakInternalDetails(t *testing.T) {
 	svc := &fakeRebuildService{err: errors.New(`pq: password authentication failed for user "projection_app"`)}
 
@@ -175,8 +169,6 @@ func TestRebuild_ServiceError_DoesNotLeakInternalDetails(t *testing.T) {
 	}
 }
 
-// A cancelled request must be able to abort the rebuild transaction, so the handler must hand
-// the service the REQUEST's context, not context.Background().
 func TestRebuild_PassesTheRequestContextToTheService(t *testing.T) {
 	svc := &fakeRebuildService{}
 	router := gin.New()
@@ -191,7 +183,6 @@ func TestRebuild_PassesTheRequestContextToTheService(t *testing.T) {
 	}
 }
 
-// Rebuild rewrites state, so it must not be reachable with a read-shaped verb.
 func TestRebuild_OnlyPOSTIsRouted(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
 		t.Run(method, func(t *testing.T) {

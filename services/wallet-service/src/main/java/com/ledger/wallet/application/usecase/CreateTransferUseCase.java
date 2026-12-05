@@ -32,11 +32,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * FR-5 end to end: validate (AC-5.5..5.11), run the idempotency lifecycle (Task 04), post to
- * the ledger (Task 03), map every outcome to the spec's status/code table, and recover from a
- * crash at the §9.2 boundary via the Ledger Service's own transaction lookup.
- */
 @Service
 public class CreateTransferUseCase {
 

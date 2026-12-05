@@ -1,12 +1,10 @@
 package com.ledger.wallet.infrastructure.persistence;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.ledger.wallet.application.usecase.BalanceRepository;
 import com.ledger.wallet.domain.model.Balance;
 import com.ledger.wallet.support.BaseIntegrationTest;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -16,15 +14,12 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-// Exercises the real cross-schema LEFT JOIN query against a live Postgres instance -- this is
-// the query itself (VALUES + LEFT JOIN, §06 step 5) that a mocked unit test can't validate.
-// wallet-service's own Flyway only owns wallet_db, so projection_db/ledger_db and the wallet_app
-// read grants -- normally created by projection-service's 0003 and ledger-service's 0004
-// migrations -- are set up here directly with the container's owner credentials, per the
-// "cross-schema fixtures" contract documented on BaseIntegrationTest.postgres.
+// projection_db, ledger_db and their read grants belong to other services' migrations, so they are
+// created here with the owner credentials.
 class BalanceJdbcRepositoryIT extends BaseIntegrationTest {
 
     @Autowired
@@ -33,11 +28,8 @@ class BalanceJdbcRepositoryIT extends BaseIntegrationTest {
     @BeforeAll
     static void createCrossSchemaFixtures() throws Exception {
         try (Connection conn = ownerConnection();
-             Statement stmt = conn.createStatement()) {
-            // wallet-service's own Flyway (V2__wallet_grants.sql) also creates this role, but
-            // it runs lazily on Spring context startup -- not guaranteed to happen before this
-            // @BeforeAll. Same guarded pattern as the real grant migrations, so it's a no-op
-            // once Flyway gets there either way.
+                Statement stmt = conn.createStatement()) {
+            // Flyway may not have created the role yet at @BeforeAll; the guard makes this a no-op.
             stmt.execute("""
                     DO $$
                     BEGIN
@@ -75,18 +67,15 @@ class BalanceJdbcRepositoryIT extends BaseIntegrationTest {
         }
     }
 
-    // No per-test cleanup: each test uses a fresh random walletId/accountId, so rows never
-    // collide across tests. (A TRUNCATE here would also deadlock -- it needs an exclusive lock,
-    // which blocks on the still-open @Transactional connection from the test body until after
-    // this callback returns, which never happens.)
+    // No TRUNCATE: it would deadlock on the test body's still-open @Transactional connection.
     private static Connection ownerConnection() throws Exception {
         return DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
     }
 
     private void insertWalletBalance(UUID walletId, String balance, Instant lastAppliedAt) throws Exception {
         try (Connection conn = ownerConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                     "INSERT INTO projection_db.wallet_balances (wallet_id, balance, last_applied_at) VALUES (?, ?, ?)")) {
+                PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO projection_db.wallet_balances (wallet_id, balance, last_applied_at) VALUES (?, ?, ?)")) {
             ps.setObject(1, walletId);
             ps.setBigDecimal(2, new BigDecimal(balance));
             ps.setObject(3, lastAppliedAt.atOffset(ZoneOffset.UTC));
@@ -96,7 +85,7 @@ class BalanceJdbcRepositoryIT extends BaseIntegrationTest {
 
     private void insertLedgerEntry(UUID accountId, String entryType, String amount) throws Exception {
         try (Connection conn = ownerConnection();
-             PreparedStatement ps = conn.prepareStatement("""
+                PreparedStatement ps = conn.prepareStatement("""
                      INSERT INTO ledger_db.ledger_entries (id, transaction_id, account_id, entry_type, amount, created_at)
                      VALUES (?, ?, ?, ?, ?, ?)
                      """)) {
@@ -112,7 +101,7 @@ class BalanceJdbcRepositoryIT extends BaseIntegrationTest {
 
     private void insertLedgerEntry(UUID accountId, Instant createdAt) throws Exception {
         try (Connection conn = ownerConnection();
-             PreparedStatement ps = conn.prepareStatement("""
+                PreparedStatement ps = conn.prepareStatement("""
                      INSERT INTO ledger_db.ledger_entries (id, transaction_id, account_id, entry_type, amount, created_at)
                      VALUES (?, ?, ?, 'CREDIT', 10.00, ?)
                      """)) {
@@ -151,8 +140,7 @@ class BalanceJdbcRepositoryIT extends BaseIntegrationTest {
         assertThat(balance.dbNow()).isNotNull();
     }
 
-    // The scenario the plain inner-join query used to miss entirely (see 06-balance-endpoint.md
-    // step 5): entries exist in ledger_db but the projection consumer never wrote a row.
+    // Regression: an inner join missed wallets with entries but no projection row.
     @Test
     void noProjectionRow_entriesExistButConsumerNeverCaughtUp_stillSurfacesLatestEntryAt() throws Exception {
         UUID walletId = UUID.randomUUID();
@@ -198,9 +186,7 @@ class BalanceJdbcRepositoryIT extends BaseIntegrationTest {
 
         BigDecimal balance = repository.getLedgerBalance(walletId);
 
-        assertThat(balance)
-                .isNotNull()
-                .isEqualByComparingTo(expectedBalance);
+        assertThat(balance).isNotNull().isEqualByComparingTo(expectedBalance);
     }
 
     @Test
@@ -208,11 +194,9 @@ class BalanceJdbcRepositoryIT extends BaseIntegrationTest {
         UUID walletId = UUID.randomUUID();
         BigDecimal expectedBalance = BigDecimal.ZERO;
 
-        BigDecimal balance =  repository.getLedgerBalance(walletId);
+        BigDecimal balance = repository.getLedgerBalance(walletId);
 
-        assertThat(balance)
-                .isNotNull()
-                .isEqualByComparingTo(expectedBalance);
+        assertThat(balance).isNotNull().isEqualByComparingTo(expectedBalance);
     }
 
     @Test

@@ -3,11 +3,10 @@ package com.ledger.wallet.infrastructure.persistence;
 import com.ledger.wallet.application.usecase.WalletAuditRepository;
 import com.ledger.wallet.domain.model.AuditAction;
 import com.ledger.wallet.domain.model.WalletStatus;
+import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
-
-import java.util.UUID;
 
 @Repository
 public class WalletAuditJdbcRepository implements WalletAuditRepository {
@@ -19,7 +18,8 @@ public class WalletAuditJdbcRepository implements WalletAuditRepository {
     }
 
     @Override
-    public void recordStatusChange(UUID walletId, UUID actorId, AuditAction action, WalletStatus beforeState, WalletStatus afterState) {
+    public void recordStatusChange(
+            UUID walletId, UUID actorId, AuditAction action, WalletStatus beforeState, WalletStatus afterState) {
         insert(walletId, actorId, action, statusJson(beforeState), statusJson(afterState));
     }
 
@@ -46,9 +46,7 @@ public class WalletAuditJdbcRepository implements WalletAuditRepository {
         jdbc.update(sql, params);
     }
 
-    /** BR-A12: {"status":"ACTIVE"} -- or null, which the CAST above writes as SQL NULL. */
     private static String statusJson(WalletStatus status) {
         return status == null ? null : "{\"status\": \"%s\"}".formatted(status.name());
     }
-
 }

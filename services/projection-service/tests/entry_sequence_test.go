@@ -21,9 +21,8 @@ import (
 	"github.com/HBortolim/ledger-platform/services/projection-service/internal/sequence"
 )
 
-// seqEnv is one Postgres, one Kafka topic (one partition, so offsets count events) and ONE
-// consumer, shared by the subtests so its position carries across them. Every subtest uses
-// fresh wallets.
+// seqEnv shares one consumer across subtests so its position carries over; one partition, so
+// offsets count events.
 type seqEnv struct {
 	t        *testing.T
 	owner    *pgxpool.Pool
@@ -50,7 +49,6 @@ func newSeqEnv(t *testing.T, alertAfter time.Duration) *seqEnv {
 	return e
 }
 
-// deliver produces one event carrying the entries and waits until the consumer has processed it.
 func (e *seqEnv) deliver(entries ...entryFixture) {
 	e.t.Helper()
 	produceLedgerPosted(e.t, e.boot, uuid.New(), time.Now().UTC(), entries, "")
@@ -96,8 +94,7 @@ func TestEntrySequence(t *testing.T) {
 		return entryFixture{EntryID: uuid.New(), AccountID: wallet, EntryType: "CREDIT", Amount: amount, Seq: seq}
 	}
 
-	// The scenario the task exists for (Goal table): a rebuild while the consumer lags must not
-	// let the lagging events double-apply.
+	// A rebuild while the consumer lags must not let the lagging events double-apply.
 	t.Run("a rebuild during consumer lag is not double-counted", func(t *testing.T) {
 		wallet := uuid.New()
 		base := time.Now().UTC().Add(-time.Hour)
@@ -293,11 +290,6 @@ func TestEntrySequence(t *testing.T) {
 	})
 }
 
-// TestEntrySequence_RebuildsRaceTheConsumer grows one wallet's ledger the way production does --
-// commit the entry, THEN publish its event -- slightly out of order, while rebuilds of the wallet
-// run continuously. Rebuilds therefore keep landing mid-stream: some events are already covered by
-// one (must be skipped), some are not (must apply or park), and a consumer that decides on a
-// stale last_seq would double-count. Every entry must count exactly once.
 func TestEntrySequence_RebuildsRaceTheConsumer(t *testing.T) {
 	env := newSeqEnv(t, 30*time.Second)
 	ctx := context.Background()
@@ -315,10 +307,8 @@ func TestEntrySequence_RebuildsRaceTheConsumer(t *testing.T) {
 		env.produced++
 	}
 
-	// Invariant checker: every entry is a 3.00 credit applied strictly in seq order, so in EVERY
-	// committed state balance == 3 x last_seq. A consumer that decided on a stale last_seq (no
-	// row lock) and applied on top of a rebuild breaks it for a moment even if a later rebuild
-	// repairs the end state, so the end state alone cannot prove exclusion.
+	// balance == 3 x last_seq must hold in every committed state: a later rebuild can repair the
+	// end state, so the end state alone cannot prove exclusion.
 	stop := make(chan struct{})
 	rebuilds, violations := make(chan int, 1), make(chan []string, 1)
 	go func() {
@@ -356,8 +346,7 @@ func TestEntrySequence_RebuildsRaceTheConsumer(t *testing.T) {
 			}
 		}
 	}()
-	// Commit and publish in pairs, publishing each pair reversed (2,1,4,3,...): events arrive out
-	// of order, and every event is published only after its entry is committed.
+	// Published in reversed pairs (2,1,4,3,...), each only after its entry is committed.
 	for seq := 1; seq <= n; seq += 2 {
 		first, second := commit(seq), commit(seq+1)
 		publish(seq+1, second)
@@ -381,13 +370,8 @@ func TestEntrySequence_RebuildsRaceTheConsumer(t *testing.T) {
 	}
 }
 
-// decimalString renders a whole number as a 2dp amount, e.g. 9 -> "9.00".
 func decimalString(n int64) string { return fmt.Sprintf("%d.00", n) }
 
-// TestEntrySequence_WalletRowLockExcludesRebuildAndOtherAppliers is the deterministic proof of
-// "lock first": while one transaction holds the wallet's row lock (as the consumer does between
-// reading last_seq and writing), both a rebuild and a second applier must wait. Without the lock
-// both could read the same last_seq and apply the same seq.
 func TestEntrySequence_WalletRowLockExcludesRebuildAndOtherAppliers(t *testing.T) {
 	ownerDSN, appDSN := setupProjectionDB(t)
 	owner, app := connectPool(t, ownerDSN), connectPool(t, appDSN)
@@ -397,8 +381,7 @@ func TestEntrySequence_WalletRowLockExcludesRebuildAndOtherAppliers(t *testing.T
 	wallet := uuid.New()
 	base := time.Now().UTC().Add(-time.Hour)
 	insertLedgerEntrySeq(t, owner, wallet, 1, "CREDIT", "10.00", base)
-	// The wallet's row must already be COMMITTED: if the holder's own uncommitted INSERT created it,
-	// the second party would block on that insert instead of on the FOR UPDATE row lock under test.
+	// Committed first, so the second party blocks on the FOR UPDATE lock, not on an uncommitted insert.
 	seedWalletBalance(t, owner, wallet, "0.00")
 
 	waitLockWaiter := func() {

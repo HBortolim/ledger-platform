@@ -39,44 +39,35 @@ func (r *PostingRepository) Post(ctx context.Context, tx domain.LedgerTransactio
 	}
 	defer dbtx.Rollback(ctx) //nolint:errcheck
 
-	// Step 1: Upsert lock rows for every distinct account referenced in the entries.
 	if err := upsertAccountLocks(ctx, dbtx, allAccountIDs(tx.Entries)); err != nil {
 		return err
 	}
 
-	// Step 2: Acquire FOR UPDATE on every account referenced — DEBIT *and* CREDIT — sorted
 	lockedBalances, lockedSeqs, err := lockAccounts(ctx, dbtx, sortedAccountIDs(tx.Entries))
 	if err != nil {
 		return err
 	}
 
-	// Step 3: Available-balance check — cached balance minus total debit must be non-negative.
 	if err := r.checkAvailableBalance(tx.Entries, lockedBalances); err != nil {
 		return err
 	}
 
-	// Step 3.5: Daily per-account transfer cap, same locked transaction as the balance check
-	// above — closes the TOCTOU race an unlocked pre-check outside this transaction would have.
+	// Checked under the account locks; an unlocked pre-check would race (ADR-0011).
 	if err := checkDailyTransferCap(ctx, dbtx, tx.Entries, r.dailyCap, r.systemAccountID); err != nil {
 		return err
 	}
 
-	// Step 3.9: Number each entry within its account's history. Safe only because
-	// the row locks from step 2 are still held: the counter read there cannot move before our
-	// commit. Works on a copy so the caller's entries are not mutated.
+	// Safe only while the row locks are held: the counters cannot move before commit.
 	tx.Entries = assignEntrySeqs(tx.Entries, lockedSeqs)
 
-	// Step 4: Insert the transaction header.
 	if err := insertLedgerTransaction(ctx, dbtx, tx); err != nil {
 		return err
 	}
 
-	// Step 5: Batch-insert ledger entries (NFR-SEC-6: parameterized only).
 	if err := insertLedgerEntries(ctx, dbtx, tx.Entries); err != nil {
 		return err
 	}
 
-	// Step 6: Apply signed deltas to cached locked balances.
 	if err := applyBalanceDeltas(ctx, dbtx, tx.Entries); err != nil {
 		return err
 	}
@@ -167,8 +158,6 @@ func (r *PostingRepository) GetTransactionByID(ctx context.Context, id uuid.UUID
 	return result, nil
 }
 
-// --- helpers ---
-
 func allAccountIDs(entries []domain.LedgerEntry) []uuid.UUID {
 	seen := make(map[uuid.UUID]struct{}, len(entries))
 	ids := make([]uuid.UUID, 0, len(entries))
@@ -181,8 +170,8 @@ func allAccountIDs(entries []domain.LedgerEntry) []uuid.UUID {
 	return ids
 }
 
-// sortedAccountIDs dedupes every distinct account referenced across all
-// entries — DEBIT *and* CREDIT — and sorts them for a globally consistent
+// sortedAccountIDs sorts debit and credit accounts alike, so every posting locks in the same
+// order and overlapping postings cannot deadlock.
 func sortedAccountIDs(entries []domain.LedgerEntry) []uuid.UUID {
 	ids := allAccountIDs(entries)
 	sort.Slice(ids, func(i, j int) bool {
@@ -192,7 +181,7 @@ func sortedAccountIDs(entries []domain.LedgerEntry) []uuid.UUID {
 }
 
 func upsertAccountLocks(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) error {
-	batch := &pgx.Batch{} // pipelines multiple INSERTs to avoid N round trips for N accounts
+	batch := &pgx.Batch{}
 	for _, id := range ids {
 		batch.Queue(
 			`INSERT INTO ledger_db.account_balances_locked(account_id, balance)
@@ -211,9 +200,7 @@ func upsertAccountLocks(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) error {
 	return br.Close()
 }
 
-// lockAccounts issues SELECT … FOR UPDATE on each given account in sorted order and returns each
-// account's cached balance and its entry counter (the last seq handed out).
-// Sorting prevents deadlocks when concurrent transactions target overlapping account sets.
+// lockAccounts returns each account's cached balance and its last handed-out entry seq.
 func lockAccounts(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (balances map[uuid.UUID]decimal.Decimal, entrySeqs map[uuid.UUID]int64, err error) {
 	balances = make(map[uuid.UUID]decimal.Decimal, len(ids))
 	entrySeqs = make(map[uuid.UUID]int64, len(ids))
@@ -226,7 +213,7 @@ func lockAccounts(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (balances map
 			`SELECT balance::text, entry_seq
 			   FROM ledger_db.account_balances_locked
 			  WHERE account_id = $1
-			    FOR UPDATE`, // balance cast to text to avoid pgx decimal parsing issues
+			    FOR UPDATE`,
 			id,
 		).Scan(&balStr, &seq)
 		if err != nil {
@@ -242,9 +229,7 @@ func lockAccounts(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (balances map
 	return balances, entrySeqs, nil
 }
 
-// assignEntrySeqs returns a copy of entries with Seq set: for each account, the entries get
-// consecutive numbers continuing from that account's counter, in the order they appear in the
-// posting. lockedSeqs must have been read under the account's row lock.
+// assignEntrySeqs returns a copy so the caller's entries are not mutated.
 func assignEntrySeqs(entries []domain.LedgerEntry, lockedSeqs map[uuid.UUID]int64) []domain.LedgerEntry {
 	next := make(map[uuid.UUID]int64, len(lockedSeqs))
 	for id, seq := range lockedSeqs {
@@ -259,13 +244,9 @@ func assignEntrySeqs(entries []domain.LedgerEntry, lockedSeqs map[uuid.UUID]int6
 	return out
 }
 
-// checkAvailableBalance rejects any debit that would overdraw its account,
-// except the configured system funding account: per NFR-CONS-5, its balance
-// is definitionally the negative mirror of all money in circulation, so it
-// must be allowed to go negative (ADR-0008). The exemption matches on this
-// one configured UUID only — never on "account absent from
-// account_balances_locked", since every account auto-provisions at 0 on
-// first touch and every wallet must keep failing overdrafts.
+// checkAvailableBalance exempts only the configured system funding account, which mirrors all
+// money in circulation and must go negative (ADR-0008). Never exempt "account has no lock row":
+// every account gets one at 0 on first touch.
 func (r *PostingRepository) checkAvailableBalance(entries []domain.LedgerEntry, balances map[uuid.UUID]decimal.Decimal) error {
 	totalDebit := make(map[uuid.UUID]decimal.Decimal)
 	for _, e := range entries {
@@ -284,10 +265,6 @@ func (r *PostingRepository) checkAvailableBalance(entries []domain.LedgerEntry, 
 	return nil
 }
 
-// checkDailyTransferCap sums each DEBIT account's committed debits for the current day plus
-// this posting's own debit amount, and rejects if that total exceeds dailyCap. Runs inside the
-// same locked transaction as checkAvailableBalance (called after lockAccounts), so a concurrent
-// posting against the same account can't slip past both checks with a stale read.
 func checkDailyTransferCap(ctx context.Context, tx pgx.Tx, entries []domain.LedgerEntry, dailyCap decimal.Decimal, systemAccountID uuid.UUID) error {
 	debitTotals := make(map[uuid.UUID]decimal.Decimal)
 	for _, e := range entries {
@@ -360,7 +337,7 @@ func insertLedgerEntries(ctx context.Context, tx pgx.Tx, entries []domain.Ledger
 
 func applyBalanceDeltas(ctx context.Context, tx pgx.Tx, entries []domain.LedgerEntry) error {
 	deltas := make(map[uuid.UUID]decimal.Decimal, len(entries))
-	lastSeq := make(map[uuid.UUID]int64, len(entries)) // entries carry their seq by now; the highest is the new counter
+	lastSeq := make(map[uuid.UUID]int64, len(entries))
 	for _, e := range entries {
 		lastSeq[e.AccountID] = max(lastSeq[e.AccountID], e.Seq)
 		if e.EntryType == domain.Credit {
@@ -403,7 +380,7 @@ type entryPayload struct {
 	AccountID uuid.UUID `json:"accountId"`
 	EntryType string    `json:"entryType"`
 	Amount    string    `json:"amount"`
-	Seq       int64     `json:"seq"` // schemaVersion 2: this entry's position in its account's history
+	Seq       int64     `json:"seq"` // added in schemaVersion 2
 }
 
 func insertOutboxRow(ctx context.Context, tx pgx.Tx, t domain.LedgerTransaction) error {
@@ -433,7 +410,6 @@ func insertOutboxRow(ctx context.Context, tx pgx.Tx, t domain.LedgerTransaction)
 	if err != nil {
 		return fmt.Errorf("marshal outbox payload: %w", err)
 	}
-	//flatten span context into a JSONB map[string]string for storage
 	headersJSON, err := json.Marshal(map[string]string(carrier))
 	if err != nil {
 		return fmt.Errorf("marshal outbox headers: %w", err)

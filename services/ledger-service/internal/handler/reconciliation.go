@@ -55,7 +55,6 @@ type reconciliationResponse struct {
 	MoneySupply moneySupplyResponse `json:"moneySupply"`
 }
 
-// renderReconciliation derives every "clean" flag from the domain methods; none is stored.
 func renderReconciliation(r domain.ReconciliationReport) reconciliationResponse {
 	inv := make([]invariantFindingResponse, 0, len(r.Invariant.Sample))
 	for _, f := range r.Invariant.Sample {
@@ -108,7 +107,7 @@ func NewReconciliationHandler(svc reconciliationService) *ReconciliationHandler 
 	return &ReconciliationHandler{svc: svc}
 }
 
-// Run triggers one pass. A pass that finds drift still did its job: 200 with "clean": false.
+// Run answers 200 even when drift is found: the pass still did its job.
 func (h *ReconciliationHandler) Run(c *gin.Context) {
 	report, err := h.svc.Run(c.Request.Context())
 	if err != nil {

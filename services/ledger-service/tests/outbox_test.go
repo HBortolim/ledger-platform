@@ -21,10 +21,6 @@ import (
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/repository"
 )
 
-// TestOutboxWorker_PublishesToKafka posts a real transaction (giving a
-// realistic outbox row via PostingRepository.Post), runs a single worker
-// poll tick, and asserts the row is marked published and the message is
-// consumable from Kafka with a matching payload.
 func TestOutboxWorker_PublishesToKafka(t *testing.T) {
 	_, appDSN := setupLedgerDB(t)
 	bootstrap := setupKafka(t)
@@ -112,8 +108,6 @@ func TestOutboxWorker_PublishesToKafka(t *testing.T) {
 	}
 }
 
-// TestOutboxRowCarriesTraceparent asserts a posting made inside an active
-// span persists that span's W3C trace context into the outbox row's headers.
 func TestOutboxRowCarriesTraceparent(t *testing.T) {
 	_, appDSN := setupLedgerDB(t)
 	ctx := context.Background()
@@ -124,8 +118,6 @@ func TestOutboxRowCarriesTraceparent(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
-	// A provider with no exporter still produces real, sampled span contexts,
-	// which is all injection needs.
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSampler(sdktrace.AlwaysSample()))
 	t.Cleanup(func() { _ = tp.Shutdown(context.Background()) })
 	otel.SetTracerProvider(tp)
@@ -177,9 +169,6 @@ func TestOutboxRowCarriesTraceparent(t *testing.T) {
 	}
 }
 
-// TestOutboxWorker_KafkaDown_RowsStayPending points the worker at an
-// unreachable broker and asserts rows stay unpublished, nothing panics, and
-// the publish-failure metric increments.
 func TestOutboxWorker_KafkaDown_RowsStayPending(t *testing.T) {
 	_, appDSN := setupLedgerDB(t)
 	ctx := context.Background()
@@ -219,7 +208,7 @@ func TestOutboxWorker_KafkaDown_RowsStayPending(t *testing.T) {
 
 	pollCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	_ = worker.Poll(pollCtx) // may or may not return an error depending on how franz-go surfaces the outage; what matters is the row/metric assertions below
+	_ = worker.Poll(pollCtx) // the error depends on how franz-go surfaces the outage
 
 	var publishedAt *time.Time
 	if err := pool.QueryRow(ctx, "SELECT published_at FROM ledger_db.outbox WHERE key = $1", tx.ID.String()).Scan(&publishedAt); err != nil {
@@ -235,8 +224,6 @@ func TestOutboxWorker_KafkaDown_RowsStayPending(t *testing.T) {
 	}
 }
 
-// TestOutboxWorker_RetentionSweep backdates a published row past the 7-day
-// retention window and asserts Sweep() removes it.
 func TestOutboxWorker_RetentionSweep(t *testing.T) {
 	_, appDSN := setupLedgerDB(t)
 	ctx := context.Background()

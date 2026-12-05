@@ -1,16 +1,15 @@
 package com.ledger.wallet.api.controller;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.ledger.wallet.support.BaseIntegrationTest;
 import com.ledger.wallet.support.JwtTestHelper;
-import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -20,19 +19,16 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-// TST-CONCURRENCY-4: the same Idempotency-Key submitted 20 times in parallel must produce
-// exactly one ledger posting and 20 byte-identical responses. Deliberately does NOT extend
-// BaseIntegrationTest's class-level @Transactional behavior for its one test method (see the
-// overview's decision #3 and this class's javadoc) -- worker threads need real, independently
-// committed transactions to exercise the actual (user_id, key) unique-constraint race.
+// TST-CONCURRENCY-4. Not @Transactional: worker threads need independently committed
+// transactions to hit the real (user_id, key) unique-constraint race.
 class TransferIdempotencyConcurrencyIT extends BaseIntegrationTest {
 
     private static final WireMockServer LEDGER = new WireMockServer(0);
@@ -61,24 +57,17 @@ class TransferIdempotencyConcurrencyIT extends BaseIntegrationTest {
                 {"sourceWalletId":"%s","destinationWalletId":"%s","amount":"25.00","description":"race"}
                 """.formatted(source, destination);
 
-        // A fixed delay widens the window in which concurrent requests can all observe
-        // "no record yet" before any of them commits its PENDING insert -- without it, on a
-        // fast local machine the whole race could resolve inside a single scheduler tick and
-        // never actually exercise the DuplicateKeyException path this test exists to prove.
+        // Widens the race window; on a fast machine the race could otherwise never happen.
         LEDGER.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withStatus(201).withFixedDelay(300)
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withFixedDelay(300)
                         .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {"transactionId":"11111111-1111-1111-1111-111111111111","type":"TRANSFER","postedAt":"2026-05-19T14:23:00.123Z","entries":[]}
                                 """)));
 
         final int concurrency = 20;
-        // Virtual threads (finalized since JDK 21; this project targets 26) are the right fit
-        // for 20 blocking MockMvc-to-WireMock round trips -- each parks cheaply while waiting
-        // on the stubbed 300ms delay instead of pinning a platform thread. StructuredTaskScope
-        // would remove the manual Future bookkeeping below too, but as of this project's JDK it
-        // isn't confirmed finalized and the build doesn't pass --enable-preview anywhere; not
-        // worth a build-wide toggle for one test.
         CountDownLatch startGate = new CountDownLatch(1);
         List<MvcResult> results = new java.util.ArrayList<>();
 
@@ -105,7 +94,9 @@ class TransferIdempotencyConcurrencyIT extends BaseIntegrationTest {
 
         for (MvcResult result : results) {
             assertThat(result.getResponse().getStatus())
-                    .as("every one of the %d concurrent requests must eventually return 201, not a stray 409/500", concurrency)
+                    .as(
+                            "every one of the %d concurrent requests must eventually return 201, not a stray 409/500",
+                            concurrency)
                     .isEqualTo(201);
         }
 
@@ -132,7 +123,9 @@ class TransferIdempotencyConcurrencyIT extends BaseIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currency\":\"BRL\"}"))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return objectMapper.readTree(body).get("walletId").asText();
     }
 }

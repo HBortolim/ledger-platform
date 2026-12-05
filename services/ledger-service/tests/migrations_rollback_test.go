@@ -10,12 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// TestLedgerMigrationsDownUpRoundTrip exercises the .down.sql files ADR-004
-// introduced (never run by anything else — Flyway's predecessor didn't
-// require them). Down walks 0003 -> 0002 -> 0001, ending in
-// DROP SCHEMA ledger_db CASCADE. Up must then reproduce the exact same
-// end state, including re-hitting 0003's `IF NOT EXISTS` guard around
-// CREATE ROLE ledger_app (Down revokes grants but never drops the role).
+// Nothing else runs the .down.sql files. Down never drops the ledger_app role, so Up re-hits
+// 0003's IF NOT EXISTS guard.
 func TestLedgerMigrationsDownUpRoundTrip(t *testing.T) {
 	ownerDSN, appDSN := setupLedgerDB(t)
 	ctx := context.Background()

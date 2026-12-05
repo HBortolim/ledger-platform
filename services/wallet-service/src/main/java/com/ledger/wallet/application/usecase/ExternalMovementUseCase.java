@@ -33,12 +33,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * FR-6/FR-7: DEPOSIT and WITHDRAWAL, admin-only movements between a wallet and the system
- * funding account. Structurally a near-copy of {@link CreateTransferUseCase} — same validate /
- * idempotency-lifecycle / ledger-post / §9.2-recovery shape — because both directions differ
- * only in which side of the entry pair the system account sits on.
- */
 @Service
 public class ExternalMovementUseCase {
 
@@ -89,11 +83,8 @@ public class ExternalMovementUseCase {
                 principal);
     }
 
-    // Owner-agnostic lookup (Step 6): an admin acts on wallets it does not own, so the
-    // ownership-checked overload would 403 every legitimate call. A non-existent wallet returns
-    // the same WALLET_NOT_ACTIVE as an inactive one -- the no-existence-leak rule protects
-    // *users* from probing each other's wallets, but an admin is already trusted with the whole
-    // wallet table, so 403 here would be actively misleading.
+    // Owner-agnostic: an admin acts on wallets it does not own, and is trusted with the whole
+    // wallet table, so there is no existence leak to guard against.
     private void validateWallet(UUID walletId) {
         Wallet wallet = walletRepository
                 .getById(walletId)

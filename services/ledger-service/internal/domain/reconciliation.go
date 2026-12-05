@@ -7,8 +7,7 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// MaxReportedFindings bounds how many individual findings one check carries in a
-// report and how many the service logs. The Total counts are never capped.
+// MaxReportedFindings caps the findings listed per check; the Total counts are never capped.
 const MaxReportedFindings = 50
 
 // Check 1
@@ -44,7 +43,6 @@ type ProjectionDrift struct {
 	Actual    decimal.Decimal // zero when Kind == DriftProjectionOrphan
 }
 
-// DriftFindings is check 2's result.
 type DriftFindings struct {
 	Total  int
 	Sample []ProjectionDrift
@@ -55,8 +53,7 @@ func (f DriftFindings) Truncated() bool { return f.Total > len(f.Sample) }
 
 // Check 3
 
-// MoneySupply is check 3's result (NFR-CONS-5): two independent totals that must
-// each be exactly zero. They diagnose different bugs, so they stay separate.
+// MoneySupply keeps two totals that must each be zero: they diagnose different bugs.
 type MoneySupply struct {
 	LedgerTotal decimal.Decimal // signed sum of every ledger entry
 	CachedTotal decimal.Decimal // sum of every account_balances_locked.balance
@@ -66,7 +63,6 @@ func (m MoneySupply) LedgerClean() bool { return m.LedgerTotal.IsZero() }
 func (m MoneySupply) CachedClean() bool { return m.CachedTotal.IsZero() }
 func (m MoneySupply) Clean() bool       { return m.LedgerClean() && m.CachedClean() }
 
-// UncleanCount is how many of the two totals are non-zero (0..2).
 func (m MoneySupply) UncleanCount() int {
 	count := 0
 	if !m.LedgerClean() {

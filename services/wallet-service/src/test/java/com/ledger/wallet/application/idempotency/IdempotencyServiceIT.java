@@ -1,15 +1,12 @@
 package com.ledger.wallet.application.idempotency;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.ledger.wallet.support.BaseIntegrationTest;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
-// Confirms IdempotencyService wires correctly against the real JDBC repository + Postgres
-// (the state machine itself is exhaustively unit-tested in IdempotencyServiceTest with a fake).
 class IdempotencyServiceIT extends BaseIntegrationTest {
 
     @Autowired

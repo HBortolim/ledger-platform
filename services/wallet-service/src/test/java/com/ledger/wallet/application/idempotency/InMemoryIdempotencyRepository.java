@@ -2,19 +2,13 @@ package com.ledger.wallet.application.idempotency;
 
 import com.ledger.wallet.domain.model.IdempotencyRecord;
 import com.ledger.wallet.domain.model.IdempotencyStatus;
-import org.springframework.dao.DuplicateKeyException;
-
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.dao.DuplicateKeyException;
 
-/**
- * In-memory fake mirroring the PK-uniqueness and status-transition behavior of
- * {@code IdempotencyJdbcRepository}, so {@link IdempotencyService}'s state machine can be
- * unit-tested with real (fast, deterministic) collaborator behavior instead of mocks.
- */
 class InMemoryIdempotencyRepository implements IdempotencyRepository {
 
     private final Map<String, IdempotencyRecord> store = new ConcurrentHashMap<>();
@@ -38,16 +32,32 @@ class InMemoryIdempotencyRepository implements IdempotencyRepository {
 
     @Override
     public void complete(UUID userId, String key, int responseStatus, String responseBody, Instant expiresAt) {
-        store.computeIfPresent(pk(userId, key), (k, r) -> new IdempotencyRecord(
-                r.key(), r.userId(), r.requestFingerprint(), IdempotencyStatus.COMPLETED,
-                responseStatus, responseBody, r.createdAt(), expiresAt));
+        store.computeIfPresent(
+                pk(userId, key),
+                (k, r) -> new IdempotencyRecord(
+                        r.key(),
+                        r.userId(),
+                        r.requestFingerprint(),
+                        IdempotencyStatus.COMPLETED,
+                        responseStatus,
+                        responseBody,
+                        r.createdAt(),
+                        expiresAt));
     }
 
     @Override
     public void markFailed(UUID userId, String key) {
-        store.computeIfPresent(pk(userId, key), (k, r) -> new IdempotencyRecord(
-                r.key(), r.userId(), r.requestFingerprint(), IdempotencyStatus.FAILED,
-                r.responseStatus(), r.responseBody(), r.createdAt(), r.expiresAt()));
+        store.computeIfPresent(
+                pk(userId, key),
+                (k, r) -> new IdempotencyRecord(
+                        r.key(),
+                        r.userId(),
+                        r.requestFingerprint(),
+                        IdempotencyStatus.FAILED,
+                        r.responseStatus(),
+                        r.responseBody(),
+                        r.createdAt(),
+                        r.expiresAt()));
     }
 
     @Override
@@ -61,8 +71,15 @@ class InMemoryIdempotencyRepository implements IdempotencyRepository {
         store.replaceAll((k, r) -> {
             if (r.status() == IdempotencyStatus.PENDING && r.createdAt().isBefore(cutoff)) {
                 count[0]++;
-                return new IdempotencyRecord(r.key(), r.userId(), r.requestFingerprint(), IdempotencyStatus.FAILED,
-                        r.responseStatus(), r.responseBody(), r.createdAt(), r.expiresAt());
+                return new IdempotencyRecord(
+                        r.key(),
+                        r.userId(),
+                        r.requestFingerprint(),
+                        IdempotencyStatus.FAILED,
+                        r.responseStatus(),
+                        r.responseBody(),
+                        r.createdAt(),
+                        r.expiresAt());
             }
             return r;
         });

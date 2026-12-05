@@ -16,9 +16,6 @@ import (
 	"github.com/ory/dockertest/v3"
 )
 
-// Applies services/projection-service/migrations/ against a fresh Postgres container,
-// the same way the projection-migrate compose service does in production, and asserts
-// the resulting schema matches what ADR-004 expects.
 func TestProjectionMigrationsApplyCleanly(t *testing.T) {
 	pool, err := dockertest.NewPool("")
 	if err != nil {
@@ -101,24 +98,18 @@ func TestProjectionMigrationsApplyCleanly(t *testing.T) {
 		t.Error("expected projection_app to be denied DELETE on projection_offsets, but it succeeded")
 	}
 
-	// Re-running against an already-migrated database must be a clean no-op, not an error —
-	// this is the exact regression ADR-004 exists to prevent.
+	// Re-running must be a no-op: the regression ADR-004 exists to prevent.
 	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
 		t.Errorf("re-running migrations against an up-to-date schema should be a no-op, got: %v", err)
 	}
 }
 
-// permissionDenied reports whether err is Postgres's insufficient_privilege (42501).
-// Matching the SQLSTATE, not the message text, so a typo'd table name (42P01) can
-// never masquerade as a passing "denied" assertion.
+// permissionDenied matches SQLSTATE 42501 so a typo'd table name (42P01) cannot pass as "denied".
 func permissionDenied(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "42501"
 }
 
-// TestMigration0004_GrantsLedgerReadOnly_AndRollsBack asserts the Rebuild grant is exactly
-// what NFR-AUDIT-1 allows -- read-only on ledger_entries -- and that its .down.sql takes
-// it away again.
 func TestMigration0004_GrantsLedgerReadOnly_AndRollsBack(t *testing.T) {
 	ownerDSN, appDSN := setupProjectionDB(t) // already migrated, 0004 included
 	app := connectPool(t, appDSN)
@@ -128,8 +119,6 @@ func TestMigration0004_GrantsLedgerReadOnly_AndRollsBack(t *testing.T) {
 		t.Fatalf("projection_app SELECT on ledger_db.ledger_entries = error %v, want nil", err)
 	}
 
-	// The ledger is append-only and owned by the Ledger Service: the projection may read
-	// it and must not be able to change a single row (NFR-AUDIT-1).
 	for name, stmt := range map[string]string{
 		"INSERT": `INSERT INTO ledger_db.ledger_entries (id, transaction_id, account_id, entry_type, amount)
 		           VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'CREDIT', 1.00)`,
@@ -141,8 +130,7 @@ func TestMigration0004_GrantsLedgerReadOnly_AndRollsBack(t *testing.T) {
 		}
 	}
 
-	// Roll back to version 3, undoing 0004 and anything applied after it (0005).
-	// Targeting the version, not a step count, keeps this correct as newer migrations land.
+	// A target version, not a step count, keeps this correct as newer migrations land.
 	m, err := migrate.New("file://../migrations", ownerDSN+"&x-migrations-table=projection_schema_migrations")
 	if err != nil {
 		t.Fatalf("could not init migrate: %v", err)
@@ -151,16 +139,13 @@ func TestMigration0004_GrantsLedgerReadOnly_AndRollsBack(t *testing.T) {
 		t.Fatalf("rolling back to 0003: %v", err)
 	}
 
-	// Postgres checks privileges per statement, so the same pool sees the revoke immediately.
 	if _, err := app.Exec(ctx, `SELECT count(*) FROM ledger_db.ledger_entries`); !permissionDenied(err) {
 		t.Errorf("after 0004.down, projection_app SELECT = %v, want permission denied (42501)", err)
 	}
-	// ...and the earlier migrations' grants are untouched.
 	if _, err := app.Exec(ctx, `DELETE FROM projection_db.wallet_balances`); err != nil {
 		t.Errorf("after 0004.down, projection_app DELETE on wallet_balances = %v, want nil", err)
 	}
 
-	// Up again must restore it (the .down is a true inverse).
 	if err := m.Up(); err != nil {
 		t.Fatalf("re-applying 0004 onward: %v", err)
 	}
@@ -169,9 +154,7 @@ func TestMigration0004_GrantsLedgerReadOnly_AndRollsBack(t *testing.T) {
 	}
 }
 
-// TestMigration0005_GrantsLedgerAppReadOnly_AndRollsBack asserts the reconciliation job's grant:
-// ledger_app may read wallet_balances and nothing else. Drift is reported by the Ledger Service
-// and repaired by the rebuild (SPEC §5.2); the reporter must never be able to "fix" a row itself.
+// The reconciliation job reports drift; it must never be able to "fix" a row itself.
 func TestMigration0005_GrantsLedgerAppReadOnly_AndRollsBack(t *testing.T) {
 	ownerDSN, _ := setupProjectionDB(t) // already migrated, 0005 included
 	ledgerAppDSN := strings.Replace(ownerDSN, "ledger:ledger@", "ledger_app:ledger_app@", 1)
@@ -191,7 +174,6 @@ func TestMigration0005_GrantsLedgerAppReadOnly_AndRollsBack(t *testing.T) {
 		}
 	}
 
-	// Explicit versions, not step counts: neither test breaks when a later migration lands.
 	m, err := migrate.New("file://../migrations", ownerDSN+"&x-migrations-table=projection_schema_migrations")
 	if err != nil {
 		t.Fatalf("could not init migrate: %v", err)
@@ -210,10 +192,6 @@ func TestMigration0005_GrantsLedgerAppReadOnly_AndRollsBack(t *testing.T) {
 	}
 }
 
-// TestMigration0006_AlignsWatermark_AndGrantsPendingEntriesNarrowly covers the per-wallet sequence
-// migration: last_seq is backfilled from the entry each wallet last applied, projection_app gets
-// exactly SELECT/INSERT/DELETE on pending_entries (parked entries are never updated in place),
-// and .down/.up round-trips.
 func TestMigration0006_AlignsWatermark_AndGrantsPendingEntriesNarrowly(t *testing.T) {
 	ownerDSN, appDSN := setupProjectionDB(t) // already migrated, 0006 included
 	owner := connectPool(t, ownerDSN)
