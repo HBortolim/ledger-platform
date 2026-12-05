@@ -18,7 +18,7 @@ RUN MODULES="$(jdeps --ignore-missing-deps --multi-release 26 --print-module-dep
         --strip-debug --no-header-files --no-man-pages --compress=zip-9 \
         --output /jre
 
-FROM alpine:3.22
+FROM alpine:3.24
 ENV JAVA_HOME=/opt/jre PATH="/opt/jre/bin:${PATH}"
 WORKDIR /app
 COPY --from=build /jre /opt/jre
