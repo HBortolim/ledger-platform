@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# go.work at the repo root is for editors only. Each Go module is built and shipped on its own (the
+# Dockerfiles build without the workspace), so CI must resolve each module's dependencies the same way;
+# in workspace mode Go would pick one version set across all modules instead.
+env:
+  GOWORK: "off"
+
 jobs:
   wallet-service:
     name: Wallet Service (Java)

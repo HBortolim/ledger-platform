@@ -2,6 +2,9 @@
 # has none; the services read keys/public.pem when they start, so the pair must exist before `up`.
 .PHONY: keys up down up-obs down-obs up-chaos down-chaos chaos build test test-e2e load load-throughput load-spike clean lint fmt
 
+# go.work is for editors only: build, test and vet each Go module with its own go.mod, as its Docker image does.
+export GOWORK := off
+
 keys:
 	@[ -f keys/private.pem ] || ./scripts/generate-jwt.sh >/dev/null
 
