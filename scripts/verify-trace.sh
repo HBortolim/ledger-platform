@@ -8,14 +8,21 @@ JAEGER_URL="${JAEGER_URL:-http://localhost:16686}"
 TIMEOUT="${VERIFY_TRACE_TIMEOUT:-30}"
 EXPECTED_SERVICES=("wallet-service" "ledger-service" "projection-service")
 
+# Jaeger 2.23+ serves only the v3 query API, which answers in OTLP JSON and needs an explicit time window.
+iso() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ; }
+
 # Pick the newest trace that is actually a transfer. Selecting purely by
 # recency picks up health-check, actuator-scrape, and scheduled-task traces,
 # which have no downstream spans by design.
 JQ_SELECT_TRANSFER='
-  [ .data[]
-    | select(any(.spans[]; .operationName | ascii_downcase | contains("/transfers")))
-  ]
-  | max_by([.spans[].startTime] | min) // empty
+  [ .result.resourceSpans[]?
+    | (.resource.attributes[] | select(.key == "service.name") | .value.stringValue) as $svc
+    | .scopeSpans[].spans[]
+    | {trace: .traceId, svc: $svc, name: .name, start: (.startTimeUnixNano | tonumber)} ]
+  | group_by(.trace)
+  | map(select(any(.[]; .name | ascii_downcase | contains("/transfers"))))
+  | (max_by(map(.start) | min) // empty)
+  | {traceID: .[0].trace, services: (map(.svc) | unique)}
 '
 
 deadline=$((SECONDS + TIMEOUT))
@@ -25,15 +32,25 @@ services=""
 missing=""
 
 while :; do
-  response=$(curl -sf "${JAEGER_URL}/api/traces?service=wallet-service&limit=50&lookback=1h") || {
-    echo "FAIL: cannot reach Jaeger at ${JAEGER_URL} — is 'make up-obs' running?" >&2
-    exit 1
-  }
-  trace=$(printf '%s' "$response" | jq -c "$JQ_SELECT_TRANSFER")
+  now=$(date +%s)
+  response=$(curl -s -w '\n%{http_code}' -G "${JAEGER_URL}/api/v3/traces" \
+    --data-urlencode "query.service_name=wallet-service" \
+    --data-urlencode "query.start_time_min=$(iso $((now - 3600)))" \
+    --data-urlencode "query.start_time_max=$(iso $((now + 60)))" \
+    --data-urlencode "query.num_traces=50") || true
+  code=${response##*$'\n'}
+  case "$code" in
+    200) trace=$(printf '%s' "${response%$'\n'*}" | jq -c "$JQ_SELECT_TRANSFER") ;;
+    404) trace="" ;; # v3 answers 404 when no trace matches
+    *)
+      echo "FAIL: cannot query Jaeger at ${JAEGER_URL} (HTTP ${code:-none}) — is 'make up-obs' running?" >&2
+      exit 1
+      ;;
+  esac
 
   if [ -n "$trace" ]; then
     trace_id=$(printf '%s' "$trace" | jq -r '.traceID')
-    services=$(printf '%s' "$trace" | jq -r '.processes | to_entries[].value.serviceName' | sort -u)
+    services=$(printf '%s' "$trace" | jq -r '.services[]')
     missing=""
     for svc in "${EXPECTED_SERVICES[@]}"; do
       printf '%s\n' "$services" | grep -qx "$svc" || missing="${missing}${svc} "
