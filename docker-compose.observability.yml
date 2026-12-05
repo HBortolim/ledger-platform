@@ -13,7 +13,7 @@ services:
       - "9090:9090"
 
   grafana:
-    image: grafana/grafana:10.4.3
+    image: grafana/grafana:13.3.2
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
       # Local dev stack only: anonymous read-only access, so scripts/screenshot.sh can capture a
