@@ -1,4 +1,4 @@
-FROM eclipse-temurin:26-jdk-alpine AS build
+FROM eclipse-temurin:27-jdk-alpine AS build
 WORKDIR /app
 COPY pom.xml .
 COPY mvnw .
