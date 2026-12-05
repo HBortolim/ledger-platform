@@ -33,7 +33,7 @@ func setupProjectionDB(t *testing.T) (ownerDSN, appDSN string) {
 		t.Fatalf("could not connect to docker: %v", err)
 	}
 
-	resource, err := pool.Run("postgres", "16-alpine", []string{
+	resource, err := pool.Run("postgres", "19-alpine", []string{
 		"POSTGRES_USER=ledger",
 		"POSTGRES_PASSWORD=ledger",
 		"POSTGRES_DB=ledger",

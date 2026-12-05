@@ -20,7 +20,7 @@ public abstract class BaseIntegrationTest {
     // Singleton container pattern: started once per JVM, never stopped, so it outlives any single IT class.
     // protected (not package-private): subclasses outside this package need the owner credentials
     // to set up cross-schema fixtures (e.g. ledger_db, which only ledger-service's own migrations own).
-    protected static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
+    protected static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:19-alpine");
 
     static {
         postgres.start();
