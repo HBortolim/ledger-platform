@@ -6,7 +6,7 @@ COPY . .
 RUN --mount=type=cache,target=/root/go/pkg/mod \
     CGO_ENABLED=0 GOOS=linux go build -o /projection-service ./cmd/server
 
-FROM alpine:3.19
+FROM alpine:3.24
 RUN apk add --no-cache curl
 COPY --from=build /projection-service /projection-service
 EXPOSE 8082
