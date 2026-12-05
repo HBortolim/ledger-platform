@@ -30,6 +30,12 @@ updates:
       actions:
         update-types: [major, minor, patch]
 
+  # Editor types for the k6 scripts; nothing at runtime uses them, but they should track the k6 image.
+  - package-ecosystem: npm
+    directory: /infrastructure/load
+    schedule:
+      interval: weekly
+
   - package-ecosystem: docker
     directories:
       - /services/wallet-service
