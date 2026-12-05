@@ -49,7 +49,7 @@ test-e2e:
 
 # Same pinned linter as CI (.github/workflows/ci.yml), run from its image: a host golangci-lint built with an
 # older Go refuses these Go 1.25 modules.
-GOLANGCI_LINT_IMAGE := golangci/golangci-lint:v2.6.2
+GOLANGCI_LINT_IMAGE := golangci/golangci-lint:v2.15.0
 golangci = docker run --rm -v "$(CURDIR)/services/$(1):/app" -w /app $(GOLANGCI_LINT_IMAGE) golangci-lint run ./...
 
 lint:

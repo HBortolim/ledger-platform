@@ -55,7 +55,7 @@ jobs:
       - name: Lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.6.2
+          version: v2.15.0
           working-directory: services/ledger-service
       - name: Test
         working-directory: services/ledger-service
@@ -73,7 +73,7 @@ jobs:
       - name: Lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.6.2
+          version: v2.15.0
           working-directory: services/projection-service
       - name: Test
         working-directory: services/projection-service
