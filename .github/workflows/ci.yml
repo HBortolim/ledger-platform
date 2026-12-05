@@ -10,12 +10,18 @@ jobs:
     name: Wallet Service (Java)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+        with:
+          # Spotless ratchets from origin/main, so it needs the branch history.
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
         with:
           java-version: '26'
           distribution: temurin
           cache: maven
+      - name: Format (Spotless)
+        working-directory: services/wallet-service
+        run: ./mvnw -q spotless:check
       - name: Build and test
         working-directory: services/wallet-service
         run: ./mvnw -q verify
@@ -35,8 +41,8 @@ jobs:
     name: Ledger Service (Go)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: services/ledger-service/go.mod
           cache-dependency-path: services/ledger-service/go.sum
@@ -53,8 +59,8 @@ jobs:
     name: Projection Service (Go)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: services/projection-service/go.mod
           cache-dependency-path: services/projection-service/go.sum
@@ -71,8 +77,8 @@ jobs:
     name: E2E suite compiles (Go)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: tests/e2e/go.mod
           cache-dependency-path: tests/e2e/go.sum
@@ -87,7 +93,7 @@ jobs:
     name: Load scripts parse (k6)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: k6 inspect
         run: |
           for f in infrastructure/load/transfer_*.js; do
@@ -98,7 +104,7 @@ jobs:
     name: Alert rules (promtool)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check and test rules
         run: |
           docker run --rm --entrypoint promtool -v "$PWD/infrastructure/observability:/o:ro" \
@@ -110,6 +116,6 @@ jobs:
     name: OpenAPI spec (Redocly)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Lint
         run: docker run --rm -v "$PWD/docs/api:/spec:ro" redocly/cli:2.11.1 lint /spec/wallet-service.openapi.yaml

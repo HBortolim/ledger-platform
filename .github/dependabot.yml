@@ -1,0 +1,44 @@
+version: 2
+
+# Weekly, with minor and patch bumps grouped into one PR per ecosystem so the queue stays short.
+# Majors still come one per PR: they are the ones worth reading.
+updates:
+  - package-ecosystem: maven
+    directory: /services/wallet-service
+    schedule:
+      interval: weekly
+    groups:
+      maven-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: gomod
+    directories:
+      - /services/ledger-service
+      - /services/projection-service
+      - /tests/e2e
+    schedule:
+      interval: weekly
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [major, minor, patch]
+
+  - package-ecosystem: docker
+    directories:
+      - /services/wallet-service
+      - /services/ledger-service
+      - /services/projection-service
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

@@ -9,10 +9,10 @@ test:
 	./mvnw -q verify
 
 lint:
-	@echo "no Java linter configured for wallet-service yet (nothing to run)"
+	./mvnw -q spotless:check
 
 fmt:
-	@echo "no Java formatter configured for wallet-service yet (nothing to run)"
+	./mvnw -q spotless:apply
 
 clean:
 	./mvnw -q clean
