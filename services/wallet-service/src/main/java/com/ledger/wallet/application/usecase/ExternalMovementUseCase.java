@@ -92,9 +92,9 @@ public class ExternalMovementUseCase {
                 .orElseThrow(() -> new DomainValidationException(
                         List.of(DomainError.of(DomainErrorCode.WALLET_NOT_ACTIVE, "wallet is not ACTIVE"))));
 
-        if (!"BRL".equals(wallet.currency())) {
+        if (!Wallet.SUPPORTED_CURRENCY.equals(wallet.currency())) {
             throw new DomainValidationException(
-                    List.of(DomainError.of(DomainErrorCode.UNSUPPORTED_CURRENCY, "Only BRL is supported")));
+                    List.of(DomainError.of(DomainErrorCode.UNSUPPORTED_CURRENCY, "Only USD is supported")));
         }
     }
 

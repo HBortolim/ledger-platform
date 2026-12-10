@@ -57,7 +57,7 @@ class ChangeWalletStatusUseCaseTest {
 
     private Wallet wallet(WalletStatus status) {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
-        return new Wallet(walletId, ownerId, "BRL", status, now, now);
+        return new Wallet(walletId, ownerId, "USD", status, now, now);
     }
 
     private void givenWallet(WalletStatus status) {

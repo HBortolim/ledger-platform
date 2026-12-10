@@ -69,7 +69,7 @@ class CreateTransferUseCaseTest {
 
     private Wallet walletWithStatus(UUID id, UUID ownerId, WalletStatus status) {
         Instant now = Instant.now();
-        return new Wallet(id, ownerId, "BRL", status, now, now);
+        return new Wallet(id, ownerId, "USD", status, now, now);
     }
 
     private CreateTransferRequest request(UUID source, UUID destination, String amount) {
@@ -99,7 +99,7 @@ class CreateTransferUseCaseTest {
 
     @Test
     void destinationWalletMissing_throwsWalletNotActive() {
-        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "BRL")));
+        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "USD")));
         when(walletRepository.getById(destinationId)).thenReturn(Optional.empty());
 
         assertThatExceptionOfType(DomainValidationException.class)
@@ -119,7 +119,7 @@ class CreateTransferUseCaseTest {
 
     @Test
     void destinationWalletClosed_throwsWalletNotActive() {
-        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "BRL")));
+        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "USD")));
         when(walletRepository.getById(destinationId))
                 .thenReturn(Optional.of(walletWithStatus(destinationId, UUID.randomUUID(), WalletStatus.CLOSED)));
 
@@ -130,9 +130,9 @@ class CreateTransferUseCaseTest {
 
     @Test
     void currencyMismatch_throwsCurrencyMismatch() {
-        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "BRL")));
+        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "USD")));
         when(walletRepository.getById(destinationId))
-                .thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "USD")));
+                .thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "BRL")));
 
         assertThatExceptionOfType(DomainValidationException.class)
                 .isThrownBy(() -> useCase.execute(request(sourceId, destinationId, "10.00"), "key", principal))
@@ -142,9 +142,9 @@ class CreateTransferUseCaseTest {
     // ---- Orchestration ----
 
     private void stubValidWallets() {
-        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "BRL")));
+        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "USD")));
         when(walletRepository.getById(destinationId))
-                .thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "BRL")));
+                .thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "USD")));
     }
 
     @Test

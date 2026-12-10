@@ -23,7 +23,7 @@ class WalletJdbcRepositoryIT extends BaseIntegrationTest {
         UUID someoneElse = UUID.randomUUID();
         Instant now = Instant.now();
         Wallet wallet = new Wallet(
-                UUID.randomUUID(), ownerId, "BRL", com.ledger.wallet.domain.model.WalletStatus.ACTIVE, now, now);
+                UUID.randomUUID(), ownerId, "USD", com.ledger.wallet.domain.model.WalletStatus.ACTIVE, now, now);
         repository.save(wallet);
 
         // Only the source wallet is ownership-scoped (AC-5.11).
@@ -43,7 +43,7 @@ class WalletJdbcRepositoryIT extends BaseIntegrationTest {
     void updateStatus_changeStatus_returnsUpdatedStatus() {
         UUID walletId = UUID.randomUUID();
         UUID ownerId = UUID.randomUUID();
-        String currency = "BRL";
+        String currency = "USD";
         Instant now = Instant.now();
         Wallet wallet = new Wallet(walletId, ownerId, currency, WalletStatus.ACTIVE, now, now);
 
@@ -71,7 +71,7 @@ class WalletJdbcRepositoryIT extends BaseIntegrationTest {
     void updateStatus_bumpsUpdatedAtFromDatabaseClock() {
         UUID walletId = UUID.randomUUID();
         Instant longAgo = Instant.parse("2020-01-01T00:00:00Z");
-        repository.save(new Wallet(walletId, UUID.randomUUID(), "BRL", WalletStatus.ACTIVE, longAgo, longAgo));
+        repository.save(new Wallet(walletId, UUID.randomUUID(), "USD", WalletStatus.ACTIVE, longAgo, longAgo));
 
         repository.updateStatus(walletId, WalletStatus.FROZEN);
 
@@ -85,13 +85,13 @@ class WalletJdbcRepositoryIT extends BaseIntegrationTest {
         UUID walletId = UUID.randomUUID();
         UUID ownerId = UUID.randomUUID();
         Instant now = Instant.now();
-        repository.save(new Wallet(walletId, ownerId, "BRL", WalletStatus.ACTIVE, now, now));
+        repository.save(new Wallet(walletId, ownerId, "USD", WalletStatus.ACTIVE, now, now));
 
         repository.updateStatus(walletId, WalletStatus.CLOSED);
 
         Wallet reloaded = repository.getById(walletId).orElseThrow();
         assertThat(reloaded.ownerId()).isEqualTo(ownerId);
-        assertThat(reloaded.currency()).isEqualTo("BRL");
+        assertThat(reloaded.currency()).isEqualTo("USD");
         assertThat(reloaded.status()).isEqualTo(WalletStatus.CLOSED);
     }
 }

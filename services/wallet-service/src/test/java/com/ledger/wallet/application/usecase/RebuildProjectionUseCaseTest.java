@@ -55,7 +55,7 @@ class RebuildProjectionUseCaseTest {
 
     private Wallet wallet() {
         Instant now = Instant.now();
-        return new Wallet(walletId, ownerId, "BRL", WalletStatus.ACTIVE, now, now);
+        return new Wallet(walletId, ownerId, "USD", WalletStatus.ACTIVE, now, now);
     }
 
     @Test

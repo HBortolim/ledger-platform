@@ -1,5 +1,14 @@
 package com.ledger.wallet.application.usecase;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.ledger.wallet.api.dto.CreateDepositRequest;
 import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
@@ -14,6 +23,11 @@ import com.ledger.wallet.infrastructure.ledger.LedgerServiceProperties;
 import com.ledger.wallet.infrastructure.ledger.LedgerUnavailableException;
 import com.ledger.wallet.infrastructure.ledger.PostPostingResult;
 import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,28 +35,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
 @ExtendWith(MockitoExtension.class)
 class ExternalMovementUseCaseTest {
 
     @Mock
     private WalletRepository walletRepository;
+
     @Mock
     private com.ledger.wallet.application.idempotency.IdempotencyService idempotencyService;
+
     @Mock
     private LedgerClient ledgerClient;
 
@@ -55,8 +56,8 @@ class ExternalMovementUseCaseTest {
     @BeforeEach
     void setUp() {
         systemAccountId = UUID.randomUUID();
-        LedgerServiceProperties properties = new LedgerServiceProperties(
-                new LedgerServiceProperties.Service("http://ledger"), systemAccountId);
+        LedgerServiceProperties properties =
+                new LedgerServiceProperties(new LedgerServiceProperties.Service("http://ledger"), systemAccountId);
         useCase = new ExternalMovementUseCase(walletRepository, idempotencyService, ledgerClient, properties);
         adminId = UUID.randomUUID();
         walletId = UUID.randomUUID();
@@ -70,7 +71,7 @@ class ExternalMovementUseCaseTest {
 
     private Wallet walletWithStatus(UUID id, WalletStatus status) {
         Instant now = Instant.now();
-        return new Wallet(id, UUID.randomUUID(), "BRL", status, now, now);
+        return new Wallet(id, UUID.randomUUID(), "USD", status, now, now);
     }
 
     private CreateDepositRequest depositRequest(String amount) {
@@ -85,7 +86,7 @@ class ExternalMovementUseCaseTest {
 
     @Test
     void deposit_debitsSystemAccountAndCreditsDestinationWallet() {
-        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "BRL")));
+        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "USD")));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenReturn(new PostPostingResult.Posted(Instant.now(), List.of()));
 
@@ -94,14 +95,15 @@ class ExternalMovementUseCaseTest {
         ArgumentCaptor<List<LedgerEntryInstruction>> entriesCaptor = ArgumentCaptor.forClass(List.class);
         verify(ledgerClient).postPosting(any(), eq("DEPOSIT"), any(), entriesCaptor.capture());
         List<LedgerEntryInstruction> entries = entriesCaptor.getValue();
-        assertThat(entries).containsExactly(
-                new LedgerEntryInstruction(systemAccountId, LedgerEntryType.DEBIT, new BigDecimal("50.00")),
-                new LedgerEntryInstruction(walletId, LedgerEntryType.CREDIT, new BigDecimal("50.00")));
+        assertThat(entries)
+                .containsExactly(
+                        new LedgerEntryInstruction(systemAccountId, LedgerEntryType.DEBIT, new BigDecimal("50.00")),
+                        new LedgerEntryInstruction(walletId, LedgerEntryType.CREDIT, new BigDecimal("50.00")));
     }
 
     @Test
     void withdrawal_debitsSourceWalletAndCreditsSystemAccount() {
-        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "BRL")));
+        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "USD")));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenReturn(new PostPostingResult.Posted(Instant.now(), List.of()));
 
@@ -110,16 +112,18 @@ class ExternalMovementUseCaseTest {
         ArgumentCaptor<List<LedgerEntryInstruction>> entriesCaptor = ArgumentCaptor.forClass(List.class);
         verify(ledgerClient).postPosting(any(), eq("WITHDRAWAL"), any(), entriesCaptor.capture());
         List<LedgerEntryInstruction> entries = entriesCaptor.getValue();
-        assertThat(entries).containsExactly(
-                new LedgerEntryInstruction(walletId, LedgerEntryType.DEBIT, new BigDecimal("50.00")),
-                new LedgerEntryInstruction(systemAccountId, LedgerEntryType.CREDIT, new BigDecimal("50.00")));
+        assertThat(entries)
+                .containsExactly(
+                        new LedgerEntryInstruction(walletId, LedgerEntryType.DEBIT, new BigDecimal("50.00")),
+                        new LedgerEntryInstruction(systemAccountId, LedgerEntryType.CREDIT, new BigDecimal("50.00")));
     }
 
     // ---- Validation ----
 
     @Test
     void deposit_frozenDestinationWallet_throwsWalletNotActive() {
-        when(walletRepository.getById(walletId)).thenReturn(Optional.of(walletWithStatus(walletId, WalletStatus.FROZEN)));
+        when(walletRepository.getById(walletId))
+                .thenReturn(Optional.of(walletWithStatus(walletId, WalletStatus.FROZEN)));
 
         assertThatExceptionOfType(DomainValidationException.class)
                 .isThrownBy(() -> useCase.deposit(depositRequest("10.00"), "key", admin))
@@ -139,21 +143,23 @@ class ExternalMovementUseCaseTest {
 
     @Test
     void deposit_unsupportedCurrency_throwsUnsupportedCurrency() {
-        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "USD")));
+        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "BRL")));
 
         assertThatExceptionOfType(DomainValidationException.class)
                 .isThrownBy(() -> useCase.deposit(depositRequest("10.00"), "key", admin))
-                .satisfies(ex -> assertThat(ex.getErrors().get(0).code()).isEqualTo(DomainErrorCode.UNSUPPORTED_CURRENCY));
+                .satisfies(
+                        ex -> assertThat(ex.getErrors().get(0).code()).isEqualTo(DomainErrorCode.UNSUPPORTED_CURRENCY));
     }
 
     // ---- Orchestration ----
 
     @Test
     void newIdempotencyKey_postedSuccessfully_completesAndReturns201() {
-        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "BRL")));
+        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "USD")));
         UUID transactionId = UUID.randomUUID();
         Instant postedAt = Instant.now();
-        when(idempotencyService.begin(eq(adminId), eq("key"), anyString())).thenReturn(new IdempotencyResult.New(transactionId));
+        when(idempotencyService.begin(eq(adminId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.New(transactionId));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenReturn(new PostPostingResult.Posted(postedAt, List.of()));
 
@@ -167,7 +173,7 @@ class ExternalMovementUseCaseTest {
     @Test
     void replay_returnsCachedResponseWithoutCallingLedger() {
         // Validation runs before the idempotency lookup, so the wallet still needs stubbing.
-        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "BRL")));
+        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "USD")));
         when(idempotencyService.begin(eq(adminId), eq("key"), anyString()))
                 .thenReturn(new IdempotencyResult.Replay(201, "{\"cached\":true}"));
 
@@ -180,7 +186,7 @@ class ExternalMovementUseCaseTest {
 
     @Test
     void keylessRequest_postsDirectlyAndNeverTouchesIdempotency() {
-        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "BRL")));
+        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "USD")));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenReturn(new PostPostingResult.Posted(Instant.now(), List.of()));
 
@@ -192,9 +198,10 @@ class ExternalMovementUseCaseTest {
 
     @Test
     void rejectedByLedgerWithInsufficientFunds_returns422AndCompletes() {
-        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "BRL")));
+        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "USD")));
         UUID transactionId = UUID.randomUUID();
-        when(idempotencyService.begin(eq(adminId), eq("key"), anyString())).thenReturn(new IdempotencyResult.New(transactionId));
+        when(idempotencyService.begin(eq(adminId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.New(transactionId));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenReturn(new PostPostingResult.Rejected(DomainErrorCode.INSUFFICIENT_FUNDS, "not enough balance"));
 
@@ -207,9 +214,10 @@ class ExternalMovementUseCaseTest {
 
     @Test
     void ledgerUnavailable_marksIdempotencyFailedAndRethrows() {
-        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "BRL")));
+        when(walletRepository.getById(walletId)).thenReturn(Optional.of(activeWallet(walletId, "USD")));
         UUID transactionId = UUID.randomUUID();
-        when(idempotencyService.begin(eq(adminId), eq("key"), anyString())).thenReturn(new IdempotencyResult.New(transactionId));
+        when(idempotencyService.begin(eq(adminId), eq("key"), anyString()))
+                .thenReturn(new IdempotencyResult.New(transactionId));
         when(ledgerClient.postPosting(any(), anyString(), any(), any()))
                 .thenThrow(new LedgerUnavailableException("down"));
 

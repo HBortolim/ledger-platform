@@ -1,34 +1,33 @@
 package com.ledger.wallet.domain.model;
 
-import com.ledger.wallet.domain.exception.WalletConflictException;
-import com.ledger.wallet.domain.exception.code.DomainErrorCode;
-import org.junit.jupiter.api.Test;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.ledger.wallet.domain.exception.WalletConflictException;
+import com.ledger.wallet.domain.exception.code.DomainErrorCode;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
 class WalletTest {
 
     @Test
-    void create_withBRL_returnsActiveWallet() {
+    void create_withUSD_returnsActiveWallet() {
         UUID ownerId = UUID.randomUUID();
-        Result<Wallet, List<DomainError>> result = Wallet.create(ownerId, "BRL");
+        Result<Wallet, List<DomainError>> result = Wallet.create(ownerId, "USD");
 
         assertInstanceOf(Result.Success.class, result);
         Wallet wallet = ((Result.Success<Wallet, List<DomainError>>) result).value();
         assertNotNull(wallet.id());
         assertEquals(ownerId, wallet.ownerId());
-        assertEquals("BRL", wallet.currency());
+        assertEquals("USD", wallet.currency());
         assertEquals(WalletStatus.ACTIVE, wallet.status());
         assertNotNull(wallet.createdAt());
         assertNotNull(wallet.updatedAt());
@@ -36,37 +35,43 @@ class WalletTest {
 
     @Test
     void create_withUnsupportedCurrency_returnsFailure() {
-        Result<Wallet, List<DomainError>> result = Wallet.create(UUID.randomUUID(), "USD");
+        Result<Wallet, List<DomainError>> result = Wallet.create(UUID.randomUUID(), "BRL");
 
         assertInstanceOf(Result.Failure.class, result);
     }
 
     @Test
     void create_withUnsupportedCurrency_hasCorrectErrorCode() {
-        Result<Wallet, List<DomainError>> result = Wallet.create(UUID.randomUUID(), "USD");
+        Result<Wallet, List<DomainError>> result = Wallet.create(UUID.randomUUID(), "BRL");
 
         List<DomainError> errors = ((Result.Failure<Wallet, List<DomainError>>) result).error();
         assertEquals(1, errors.size());
         assertEquals(DomainErrorCode.UNSUPPORTED_CURRENCY, errors.get(0).code());
+        assertEquals("Only USD is supported", errors.get(0).message());
+    }
+
+    @Test
+    void create_withLowercaseCurrency_returnsFailure() {
+        assertInstanceOf(Result.Failure.class, Wallet.create(UUID.randomUUID(), "usd"));
     }
 
     @Test
     void isActive_returnsTrueForActiveWallet() {
-        Wallet wallet = ((Result.Success<Wallet, List<DomainError>>) Wallet.create(UUID.randomUUID(), "BRL")).value();
+        Wallet wallet = ((Result.Success<Wallet, List<DomainError>>) Wallet.create(UUID.randomUUID(), "USD")).value();
         assertTrue(wallet.isActive());
     }
 
     @Test
     void isClosed_returnsFalseForActiveWallet() {
-        Wallet wallet = ((Result.Success<Wallet, List<DomainError>>) Wallet.create(UUID.randomUUID(), "BRL")).value();
+        Wallet wallet = ((Result.Success<Wallet, List<DomainError>>) Wallet.create(UUID.randomUUID(), "USD")).value();
         assertFalse(wallet.isClosed());
     }
 
     @Test
     void create_generatesUniqueIdsForEachWallet() {
         UUID ownerId = UUID.randomUUID();
-        Wallet first = ((Result.Success<Wallet, List<DomainError>>) Wallet.create(ownerId, "BRL")).value();
-        Wallet second = ((Result.Success<Wallet, List<DomainError>>) Wallet.create(ownerId, "BRL")).value();
+        Wallet first = ((Result.Success<Wallet, List<DomainError>>) Wallet.create(ownerId, "USD")).value();
+        Wallet second = ((Result.Success<Wallet, List<DomainError>>) Wallet.create(ownerId, "USD")).value();
 
         assertNotEquals(first.id(), second.id());
     }
@@ -77,7 +82,7 @@ class WalletTest {
     private static final Instant UPDATED_AT = Instant.parse("2026-02-02T00:00:00Z");
 
     private static Wallet walletWith(WalletStatus status) {
-        return new Wallet(UUID.randomUUID(), UUID.randomUUID(), "BRL", status, CREATED_AT, UPDATED_AT);
+        return new Wallet(UUID.randomUUID(), UUID.randomUUID(), "USD", status, CREATED_AT, UPDATED_AT);
     }
 
     @Test
@@ -103,8 +108,8 @@ class WalletTest {
     void apply_freezeOnClosed_throwsWalletClosed() {
         Wallet wallet = walletWith(WalletStatus.CLOSED);
 
-        WalletConflictException ex = assertThrows(WalletConflictException.class,
-                () -> wallet.apply(AuditAction.FREEZE));
+        WalletConflictException ex =
+                assertThrows(WalletConflictException.class, () -> wallet.apply(AuditAction.FREEZE));
 
         assertEquals(DomainErrorCode.WALLET_CLOSED, ex.getCode());
     }
@@ -129,8 +134,8 @@ class WalletTest {
     void apply_unfreezeOnClosed_throwsWalletClosed() {
         Wallet wallet = walletWith(WalletStatus.CLOSED);
 
-        WalletConflictException ex = assertThrows(WalletConflictException.class,
-                () -> wallet.apply(AuditAction.UNFREEZE));
+        WalletConflictException ex =
+                assertThrows(WalletConflictException.class, () -> wallet.apply(AuditAction.UNFREEZE));
 
         assertEquals(DomainErrorCode.WALLET_CLOSED, ex.getCode());
     }

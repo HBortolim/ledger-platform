@@ -26,8 +26,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 class WalletControllerIT extends BaseIntegrationTest {
 
-    private static final String BRL_BODY = "{\"currency\": \"BRL\"}";
     private static final String USD_BODY = "{\"currency\": \"USD\"}";
+    private static final String BRL_BODY = "{\"currency\": \"BRL\"}";
     private static final String BLANK_CURRENCY_BODY = "{\"currency\": \"\"}";
 
     private static final String WALLETS = "/wallets";
@@ -47,11 +47,11 @@ class WalletControllerIT extends BaseIntegrationTest {
         mockMvc.perform(post(WALLETS)
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(userId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(BRL_BODY))
+                        .content(USD_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", matchesPattern(WALLETS + "/[a-f0-9\\-]+")))
                 .andExpect(jsonPath("$.walletId").exists())
-                .andExpect(jsonPath("$.currency").value("BRL"))
+                .andExpect(jsonPath("$.currency").value("USD"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.createdAt").exists());
     }
@@ -59,7 +59,7 @@ class WalletControllerIT extends BaseIntegrationTest {
     // AC-1.2: request without a valid JWT returns 401
     @Test
     void createWallet_withoutJwt_returns401() throws Exception {
-        mockMvc.perform(post(WALLETS).contentType(MediaType.APPLICATION_JSON).content(BRL_BODY))
+        mockMvc.perform(post(WALLETS).contentType(MediaType.APPLICATION_JSON).content(USD_BODY))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -69,11 +69,11 @@ class WalletControllerIT extends BaseIntegrationTest {
         mockMvc.perform(post(WALLETS)
                         .header("Authorization", "Bearer not.a.valid.token")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(BRL_BODY))
+                        .content(USD_BODY))
                 .andExpect(status().isUnauthorized());
     }
 
-    // AC-1.4: currency != "BRL" returns 422 with code UNSUPPORTED_CURRENCY
+    // AC-1.4: currency != "USD" returns 422 with code UNSUPPORTED_CURRENCY
     @Test
     void createWallet_withUnsupportedCurrency_returns422() throws Exception {
         UUID userId = UUID.randomUUID();
@@ -81,7 +81,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         mockMvc.perform(post(WALLETS)
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(userId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(USD_BODY))
+                        .content(BRL_BODY))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors[0].code").value("UNSUPPORTED_CURRENCY"));
     }
@@ -106,7 +106,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         mockMvc.perform(post(WALLETS)
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(userId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(BRL_BODY))
+                        .content(USD_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
     }
@@ -120,13 +120,13 @@ class WalletControllerIT extends BaseIntegrationTest {
         mockMvc.perform(post(WALLETS)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(BRL_BODY))
+                        .content(USD_BODY))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(post(WALLETS)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(BRL_BODY))
+                        .content(USD_BODY))
                 .andExpect(status().isCreated());
     }
 
@@ -138,7 +138,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         String responseBody = mockMvc.perform(post(WALLETS)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(BRL_BODY))
+                        .content(USD_BODY))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()
@@ -150,7 +150,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         mockMvc.perform(get(WALLET_BY_ID, walletId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.walletId").value(walletId.toString()))
-                .andExpect(jsonPath("$.currency").value("BRL"))
+                .andExpect(jsonPath("$.currency").value("USD"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.createdAt").exists());
     }
@@ -173,7 +173,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         String responseBody = mockMvc.perform(post(WALLETS)
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(owner))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(BRL_BODY))
+                        .content(USD_BODY))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -246,7 +246,7 @@ class WalletControllerIT extends BaseIntegrationTest {
         String body = mockMvc.perform(post(WALLETS)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(BRL_BODY))
+                        .content(USD_BODY))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()

@@ -47,7 +47,7 @@ class AdminControllerIT extends BaseIntegrationTest {
         String body = mockMvc.perform(post("/wallets")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currency\":\"BRL\"}"))
+                        .content("{\"currency\":\"USD\"}"))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()
