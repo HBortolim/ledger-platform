@@ -83,7 +83,7 @@ paths:
       summary: Create a wallet
       description: |
         Creates an `ACTIVE` wallet owned by the caller (the token's `sub`). A user may own any
-        number of wallets. Only `BRL` is supported.
+        number of wallets. Only `USD` is supported.
       requestBody:
         required: true
         content:
@@ -91,7 +91,7 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateWalletRequest'
             example:
-              currency: BRL
+              currency: USD
       responses:
         '201':
           description: The wallet was created.
@@ -107,7 +107,7 @@ paths:
                 $ref: '#/components/schemas/Wallet'
               example:
                 walletId: 6f9619ff-8b86-d011-b42d-00cf4fc964ff
-                currency: BRL
+                currency: USD
                 status: ACTIVE
                 createdAt: '2026-11-10T21:43:45.795745Z'
         '400':
@@ -123,7 +123,7 @@ paths:
               example:
                 errors:
                   - code: UNSUPPORTED_CURRENCY
-                    message: Only BRL is supported
+                    message: Only USD is supported
   /wallets/{walletId}:
     get:
       tags: [Wallets]
@@ -143,7 +143,7 @@ paths:
                 $ref: '#/components/schemas/Wallet'
               example:
                 walletId: 6f9619ff-8b86-d011-b42d-00cf4fc964ff
-                currency: BRL
+                currency: USD
                 status: FROZEN
                 createdAt: '2026-11-10T21:43:45.795745Z'
         '400':
@@ -180,7 +180,7 @@ paths:
               example:
                 walletId: 6f9619ff-8b86-d011-b42d-00cf4fc964ff
                 balance: 500.00
-                currency: BRL
+                currency: USD
                 asOf: '2026-11-10T21:44:57.570555Z'
                 stale: false
         '400':
@@ -261,7 +261,7 @@ paths:
                 $ref: '#/components/schemas/Wallet'
               example:
                 walletId: 6f9619ff-8b86-d011-b42d-00cf4fc964ff
-                currency: BRL
+                currency: USD
                 status: CLOSED
                 createdAt: '2026-11-10T21:43:45.795745Z'
         '400':
@@ -367,7 +367,7 @@ paths:
       description: |
         Posts one DEBIT on the platform's system funding account and one CREDIT on the destination
         wallet. The system account is allowed to go negative and is exempt from the daily cap.
-        The destination can be any `ACTIVE` BRL wallet, not only the admin's own; a wallet that
+        The destination can be any `ACTIVE` USD wallet, not only the admin's own; a wallet that
         does not exist is `422 WALLET_NOT_ACTIVE` (not 403/404).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -411,7 +411,7 @@ paths:
       description: |
         The mirror of a deposit: DEBIT on the wallet, CREDIT on the system funding account. The
         wallet's balance and daily cap apply, so the ledger can answer `INSUFFICIENT_FUNDS` or
-        `DAILY_LIMIT_EXCEEDED`. The source can be any `ACTIVE` BRL wallet, not only the admin's own.
+        `DAILY_LIMIT_EXCEEDED`. The source can be any `ACTIVE` USD wallet, not only the admin's own.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -647,7 +647,7 @@ components:
     MovementRejected:
       description: |
         Refused. `errors[0].code` is one of: `INVALID_AMOUNT`, `WALLET_NOT_ACTIVE` (unknown, frozen
-        or closed wallet), `UNSUPPORTED_CURRENCY` (not BRL), `IDEMPOTENCY_KEY_MISMATCH`,
+        or closed wallet), `UNSUPPORTED_CURRENCY` (not USD), `IDEMPOTENCY_KEY_MISMATCH`,
         `INSUFFICIENT_FUNDS` and `DAILY_LIMIT_EXCEEDED` (withdrawals).
       content:
         application/json:
@@ -676,8 +676,8 @@ components:
       properties:
         currency:
           type: string
-          description: Only `BRL` is supported. Blank or missing is a `400`; any other value is `422 UNSUPPORTED_CURRENCY`.
-          examples: [BRL]
+          description: Only `USD` is supported. Blank or missing is a `400`; any other value is `422 UNSUPPORTED_CURRENCY`.
+          examples: [USD]
     Wallet:
       type: object
       required: [walletId, currency, status, createdAt]
@@ -687,7 +687,7 @@ components:
           format: uuid
         currency:
           type: string
-          examples: [BRL]
+          examples: [USD]
         status:
           $ref: '#/components/schemas/WalletStatus'
         createdAt:
@@ -709,7 +709,7 @@ components:
           description: The projected balance. Always has two decimals in the response (e.g. `500.00`).
         currency:
           type: string
-          examples: [BRL]
+          examples: [USD]
         asOf:
           type: string
           format: date-time

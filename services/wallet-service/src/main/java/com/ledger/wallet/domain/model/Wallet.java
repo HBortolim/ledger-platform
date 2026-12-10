@@ -2,26 +2,21 @@ package com.ledger.wallet.domain.model;
 
 import com.ledger.wallet.domain.exception.WalletConflictException;
 import com.ledger.wallet.domain.exception.code.DomainErrorCode;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 public record Wallet(
-        UUID id,
-        UUID ownerId,
-        String currency,
-        WalletStatus status,
-        Instant createdAt,
-        Instant updatedAt
-) {
+        UUID id, UUID ownerId, String currency, WalletStatus status, Instant createdAt, Instant updatedAt) {
+
+    public static final String SUPPORTED_CURRENCY = "USD";
 
     public static Result<Wallet, List<DomainError>> create(UUID ownerId, String currency) {
         List<DomainError> errors = new ArrayList<>();
 
-        if (!"BRL".equals(currency)) {
-            errors.add(DomainError.of(DomainErrorCode.UNSUPPORTED_CURRENCY, "Only BRL is supported"));
+        if (!SUPPORTED_CURRENCY.equals(currency)) {
+            errors.add(DomainError.of(DomainErrorCode.UNSUPPORTED_CURRENCY, "Only USD is supported"));
         }
 
         if (!errors.isEmpty()) {
@@ -49,8 +44,8 @@ public record Wallet(
             return this;
         }
         if (status == WalletStatus.CLOSED) {
-            throw new WalletConflictException(DomainErrorCode.WALLET_CLOSED,
-                    "wallet is closed and cannot change status");
+            throw new WalletConflictException(
+                    DomainErrorCode.WALLET_CLOSED, "wallet is closed and cannot change status");
         }
         return new Wallet(id, ownerId, currency, target, createdAt, updatedAt);
     }

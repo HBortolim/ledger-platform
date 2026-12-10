@@ -27,7 +27,7 @@ class RealServerSecurityIT extends BaseIntegrationTest {
     void createWallet_withoutJwt_returns401OverRealHttp() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> request = new HttpEntity<>("{\"currency\":\"BRL\"}", headers);
+        HttpEntity<String> request = new HttpEntity<>("{\"currency\":\"USD\"}", headers);
 
         ResponseEntity<String> response = restTemplate.postForEntity("/wallets", request, String.class);
 

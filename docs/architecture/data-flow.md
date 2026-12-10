@@ -134,7 +134,7 @@ that the whole platform nets to zero (NFR-CONS-5).
 |---|---|---|
 | Caller | admin JWT only (ADR-0015) | admin JWT only |
 | Entries | `DEBIT` system account, `CREDIT` the wallet | `DEBIT` the wallet, `CREDIT` system account |
-| Wallet check | any `ACTIVE` BRL wallet, owner-agnostic; missing or inactive gives `422 WALLET_NOT_ACTIVE` | same |
+| Wallet check | any `ACTIVE` USD wallet, owner-agnostic; missing or inactive gives `422 WALLET_NOT_ACTIVE` | same |
 | Insufficient funds | not applicable (system account is exempt) | `422 INSUFFICIENT_FUNDS` from the ledger |
 | Response | `201 {transactionId, status, postedAt}` | same |
 

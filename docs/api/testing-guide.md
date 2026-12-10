@@ -99,7 +99,7 @@ curl -s http://localhost:8080/health/ready
 curl -s -o /dev/null -w "%{http_code}\n" \
   -X POST http://localhost:8080/wallets \
   -H "Content-Type: application/json" \
-  -d '{"ownerId":"10000000-0000-0000-0000-000000000001","currency":"BRL"}'
+  -d '{"ownerId":"10000000-0000-0000-0000-000000000001","currency":"USD"}'
 # 401
 ```
 
@@ -119,7 +119,7 @@ curl -s -o /dev/null -w "%{http_code}\n" \
   -X POST http://localhost:8080/wallets \
   -H "Authorization: Bearer $OTHER_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"ownerId":"10000000-0000-0000-0000-000000000001","currency":"BRL"}'
+  -d '{"ownerId":"10000000-0000-0000-0000-000000000001","currency":"USD"}'
 # 403 — token sub doesn't match ownerId
 ```
 
@@ -136,7 +136,7 @@ curl -s -X POST http://localhost:8080/wallets \
   -H "Content-Type: application/json" \
   -d '{
     "ownerId": "10000000-0000-0000-0000-000000000001",
-    "currency": "BRL"
+    "currency": "USD"
   }' | python3 -m json.tool
 ```
 
@@ -146,7 +146,7 @@ Expected `201 Created`:
 {
     "walletId": "019703a1-...",
     "ownerId": "10000000-0000-0000-0000-000000000001",
-    "currency": "BRL",
+    "currency": "USD",
     "status": "ACTIVE",
     "createdAt": "2026-05-30T10:00:00.000Z"
 }
@@ -159,7 +159,7 @@ Expected `201 Created`:
 curl -s -X POST http://localhost:8080/wallets \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"ownerId":"10000000-0000-0000-0000-000000000001","currency":"USD"}'
+  -d '{"ownerId":"10000000-0000-0000-0000-000000000001","currency":"BRL"}'
 ```
 
 ---

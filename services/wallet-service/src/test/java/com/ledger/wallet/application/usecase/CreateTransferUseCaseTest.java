@@ -11,6 +11,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.ledger.wallet.api.dto.CreateTransferRequest;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
 import com.ledger.wallet.domain.exception.DomainValidationException;
@@ -34,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 
 @ExtendWith(MockitoExtension.class)
 class CreateTransferUseCaseTest {
@@ -69,7 +73,7 @@ class CreateTransferUseCaseTest {
 
     private Wallet walletWithStatus(UUID id, UUID ownerId, WalletStatus status) {
         Instant now = Instant.now();
-        return new Wallet(id, ownerId, "BRL", status, now, now);
+        return new Wallet(id, ownerId, "USD", status, now, now);
     }
 
     private CreateTransferRequest request(UUID source, UUID destination, String amount) {
@@ -99,7 +103,7 @@ class CreateTransferUseCaseTest {
 
     @Test
     void destinationWalletMissing_throwsWalletNotActive() {
-        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "BRL")));
+        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "USD")));
         when(walletRepository.getById(destinationId)).thenReturn(Optional.empty());
 
         assertThatExceptionOfType(DomainValidationException.class)
@@ -119,7 +123,7 @@ class CreateTransferUseCaseTest {
 
     @Test
     void destinationWalletClosed_throwsWalletNotActive() {
-        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "BRL")));
+        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "USD")));
         when(walletRepository.getById(destinationId))
                 .thenReturn(Optional.of(walletWithStatus(destinationId, UUID.randomUUID(), WalletStatus.CLOSED)));
 
@@ -130,9 +134,9 @@ class CreateTransferUseCaseTest {
 
     @Test
     void currencyMismatch_throwsCurrencyMismatch() {
-        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "BRL")));
+        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "USD")));
         when(walletRepository.getById(destinationId))
-                .thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "USD")));
+                .thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "BRL")));
 
         assertThatExceptionOfType(DomainValidationException.class)
                 .isThrownBy(() -> useCase.execute(request(sourceId, destinationId, "10.00"), "key", principal))
@@ -142,9 +146,9 @@ class CreateTransferUseCaseTest {
     // ---- Orchestration ----
 
     private void stubValidWallets() {
-        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "BRL")));
+        when(walletRepository.getById(sourceId, userId)).thenReturn(Optional.of(activeWallet(sourceId, userId, "USD")));
         when(walletRepository.getById(destinationId))
-                .thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "BRL")));
+                .thenReturn(Optional.of(activeWallet(destinationId, UUID.randomUUID(), "USD")));
     }
 
     @Test
@@ -188,6 +192,30 @@ class CreateTransferUseCaseTest {
         assertThat(outcome.httpStatus()).isEqualTo(201);
         assertThat(outcome.body()).contains(transactionId.toString()).contains("COMPLETED");
         verify(idempotencyService).complete(userId, "key", 201, outcome.body());
+    }
+
+    @Test
+    void successfulTransfer_logsTheTransferId() {
+        stubValidWallets();
+        when(ledgerClient.postPosting(any(), anyString(), any(), any()))
+                .thenReturn(new PostPostingResult.Posted(Instant.now(), List.of()));
+        Logger logger = (Logger) LoggerFactory.getLogger(CreateTransferUseCase.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+
+        try {
+            TransferOutcome outcome = useCase.execute(request(sourceId, destinationId, "10.00"), null, principal);
+
+            assertThat(logs.list)
+                    .extracting(ILoggingEvent::getFormattedMessage)
+                    .filteredOn(message -> message.startsWith("Transfer completed: "))
+                    .singleElement()
+                    .satisfies(message ->
+                            assertThat(outcome.body()).contains(message.substring("Transfer completed: ".length())));
+        } finally {
+            logger.detachAppender(logs);
+        }
     }
 
     @Test

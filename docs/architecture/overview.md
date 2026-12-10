@@ -1,6 +1,6 @@
 # Architecture overview
 
-A double-entry wallet platform: users hold BRL wallets, move money between them, and an admin moves money in
+A double-entry wallet platform: users hold USD wallets, move money between them, and an admin moves money in
 and out. Three services, one Postgres, one Kafka topic. The point of the project is not the features but the
 guarantees: **money is never created or destroyed, a retry never double-posts, a derived balance can always be
 rebuilt from the ledger, and the system checks itself continuously.**

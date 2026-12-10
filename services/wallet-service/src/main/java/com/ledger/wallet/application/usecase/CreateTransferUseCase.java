@@ -149,6 +149,7 @@ public class CreateTransferUseCase {
         body.put("transferId", transactionId.toString());
         body.put("status", "COMPLETED");
         body.put("postedAt", postedAt.toString());
+        LOGGER.info("Transfer completed: {}", transactionId);
         return new TransferOutcome(201, writeJson(body));
     }
 

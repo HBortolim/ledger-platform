@@ -132,7 +132,7 @@ class WalletAuditJdbcRepositoryIT extends BaseIntegrationTest {
         UUID ownerId = UUID.randomUUID();
         UUID adminId = UUID.randomUUID();
         Instant now = Instant.now();
-        Wallet wallet = new Wallet(UUID.randomUUID(), ownerId, "BRL", WalletStatus.ACTIVE, now, now);
+        Wallet wallet = new Wallet(UUID.randomUUID(), ownerId, "USD", WalletStatus.ACTIVE, now, now);
         walletRepository.save(wallet);
 
         repository.recordStatusChange(

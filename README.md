@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/HBortolim/ledger-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/HBortolim/ledger-platform/actions/workflows/ci.yml)
 
-A double-entry wallet platform: users hold BRL wallets, move money between them, and an admin moves money in
+_v1 is tagged `v1` and used BRL; its recorded results are unchanged. What comes next is in [`docs/SPEC-v2.md`](docs/SPEC-v2.md)._
+
+A double-entry wallet platform: users hold USD wallets, move money between them, and an admin moves money in
 and out. Three services (Java and Go), one Postgres, one Kafka topic.
 
 The features are ordinary. The point is the guarantees, each one tested and checked while the system runs:
@@ -76,7 +78,7 @@ ADMIN=$(./scripts/generate-jwt.sh $USER_ID admin 2>/dev/null)
 
 # 2. Two wallets
 mk() { curl -s -X POST localhost:8080/wallets -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" -d '{"currency":"BRL"}' | jq -r .walletId; }
+  -H "Content-Type: application/json" -d '{"currency":"USD"}' | jq -r .walletId; }
 A=$(mk); B=$(mk)
 
 # 3. An admin deposit into A (the only way money enters)

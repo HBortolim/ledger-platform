@@ -87,6 +87,7 @@ func main() {
 	})
 	reconHandler := handler.NewReconciliationHandler(reconSvc)
 
+	gin.SetMode(gin.ReleaseMode) // debug mode prints plain-text lines among the JSON logs (NFR-OBS-1)
 	router := gin.New()
 	router.Use(gin.Recovery())
 

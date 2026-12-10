@@ -64,7 +64,7 @@ class TransferControllerIT extends BaseIntegrationTest {
         String body = mockMvc.perform(post("/wallets")
                         .header("Authorization", "Bearer " + JwtTestHelper.tokenFor(ownerId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currency\":\"BRL\"}"))
+                        .content("{\"currency\":\"USD\"}"))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()

@@ -73,7 +73,7 @@ ADMIN="$(./scripts/generate-jwt.sh "$(uuidgen)" admin 2>/dev/null)"
 new_wallet() { # new_wallet <funding>
   local id
   id="$(curl -s -X POST "$WALLET/wallets" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-    -d '{"currency":"BRL"}' | jq -r .walletId)"
+    -d '{"currency":"USD"}' | jq -r .walletId)"
   curl -s -o /dev/null -X POST "$WALLET/deposits" -H "Authorization: Bearer $ADMIN" -H "Idempotency-Key: $(uuidgen)" \
     -H 'Content-Type: application/json' -d "{\"destinationWalletId\":\"$id\",\"amount\":\"$1\"}"
   echo "$id"
