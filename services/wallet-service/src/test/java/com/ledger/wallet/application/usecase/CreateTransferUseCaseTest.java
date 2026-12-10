@@ -11,6 +11,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.ledger.wallet.api.dto.CreateTransferRequest;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
 import com.ledger.wallet.domain.exception.DomainValidationException;
@@ -34,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 
 @ExtendWith(MockitoExtension.class)
 class CreateTransferUseCaseTest {
@@ -188,6 +192,30 @@ class CreateTransferUseCaseTest {
         assertThat(outcome.httpStatus()).isEqualTo(201);
         assertThat(outcome.body()).contains(transactionId.toString()).contains("COMPLETED");
         verify(idempotencyService).complete(userId, "key", 201, outcome.body());
+    }
+
+    @Test
+    void successfulTransfer_logsTheTransferId() {
+        stubValidWallets();
+        when(ledgerClient.postPosting(any(), anyString(), any(), any()))
+                .thenReturn(new PostPostingResult.Posted(Instant.now(), List.of()));
+        Logger logger = (Logger) LoggerFactory.getLogger(CreateTransferUseCase.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+
+        try {
+            TransferOutcome outcome = useCase.execute(request(sourceId, destinationId, "10.00"), null, principal);
+
+            assertThat(logs.list)
+                    .extracting(ILoggingEvent::getFormattedMessage)
+                    .filteredOn(message -> message.startsWith("Transfer completed: "))
+                    .singleElement()
+                    .satisfies(message ->
+                            assertThat(outcome.body()).contains(message.substring("Transfer completed: ".length())));
+        } finally {
+            logger.detachAppender(logs);
+        }
     }
 
     @Test
