@@ -43,7 +43,7 @@ export function createPool() {
     const n = Math.min(BATCH, config.poolSize - start);
     const reqs = [];
     for (let i = 0; i < n; i++) {
-      reqs.push(['POST', `${config.baseUrl}/wallets`, JSON.stringify({ currency: 'BRL' }),
+      reqs.push(['POST', `${config.baseUrl}/wallets`, JSON.stringify({ currency: 'USD' }),
         { headers: headers(config.userToken), tags: { endpoint: 'setup' } }]);
     }
     for (const res of http.batch(reqs)) {

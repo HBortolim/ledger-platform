@@ -64,9 +64,9 @@
                   "language": "json"
                 }
               },
-              "raw": "{\n  \"currency\": \"BRL\"\n}"
+              "raw": "{\n  \"currency\": \"USD\"\n}"
             },
-            "description": "Create a new wallet. ownerId is derived from the JWT subject. Only BRL is supported (AC-1.4)."
+            "description": "Create a new wallet. ownerId is derived from the JWT subject. Only USD is supported (AC-1.4)."
           }
         },
         {
@@ -286,7 +286,7 @@
                   "language": "json"
                 }
               },
-              "raw": "{\n  \"debitWalletId\": \"\",\n  \"creditWalletId\": \"\",\n  \"amount\": 0,\n  \"currency\": \"BRL\",\n  \"idempotencyKey\": \"\"\n}"
+              "raw": "{\n  \"debitWalletId\": \"\",\n  \"creditWalletId\": \"\",\n  \"amount\": 0,\n  \"currency\": \"USD\",\n  \"idempotencyKey\": \"\"\n}"
             },
             "description": "Submit a double-entry posting between two wallets."
           }

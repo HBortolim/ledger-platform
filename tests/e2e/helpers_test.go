@@ -105,7 +105,7 @@ func readBody(t *testing.T, resp *http.Response) string {
 // collide with a previous run's wallets.
 func newWallet(t *testing.T, token string, ownerID uuid.UUID) uuid.UUID {
 	t.Helper()
-	body := fmt.Sprintf(`{"ownerId":"%s","currency":"BRL"}`, ownerID)
+	body := fmt.Sprintf(`{"ownerId":"%s","currency":"USD"}`, ownerID)
 	resp := doRequest(t, http.MethodPost, walletBaseURL+"/wallets", token, body)
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusCreated {
@@ -288,7 +288,7 @@ type balanceResponse struct {
 // pollBalance polls GET /wallets/{id}/balance every 200ms for up to 5s (the
 // NFR-CONS-2 SLO) until want is reached, returning whatever it last observed
 // either way so callers can assert on a timeout too. All E2E test amounts
-// are whole-number BRL values, exactly representable as float64, so a direct
+// are whole-number USD values, exactly representable as float64, so a direct
 // equality check against want is safe here (no epsilon needed).
 func pollBalance(t *testing.T, token string, walletID uuid.UUID, want float64) balanceResponse {
 	t.Helper()
