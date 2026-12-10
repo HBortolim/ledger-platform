@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: wallet-service
+  main:
+    banner-mode: off
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ledger}
     username: ${SPRING_DATASOURCE_USERNAME:wallet_app}
@@ -43,8 +45,9 @@ management:
         url: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
 
 logging:
-  pattern:
-    console: '{"timestamp":"%d{yyyy-MM-dd HH:mm:ss.SSS}","level":"%p","service":"wallet-service","trace_id":"%X{traceId}","span_id":"%X{spanId}","msg":"%m"}%n'
+  structured:
+    format:
+      console: com.ledger.wallet.infrastructure.logging.JsonLogFormatter
 
 ledger:
   service:
