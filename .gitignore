@@ -48,3 +48,6 @@ docs/milestones/
 go.work.sum
 
 node_modules/
+
+# env files
+.env
