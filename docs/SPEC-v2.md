@@ -178,19 +178,38 @@ UI within 15 minutes. On approval, all other limits are checked again. The agent
 ### 8.4 Service
 
 - Python, calling the wallet only through the MCP server's tools.
-- Claude API, Haiku 5.5 (`claude-haiku-5-5`) by default.
+- Open-weight models on free API tiers, tried in this order when one returns a rate-limit error:
+
+  | Order | Model | Provider |
+  |---|---|---|
+  | 1 | Gemma 4 31B | Google AI Studio |
+  | 2 | Qwen 3.8 27B | Groq |
+  | 3 | `gpt-oss-120b` | Groq or Cloudflare Workers AI |
+
+- One OpenAI-compatible client. Endpoint, model and key come from config.
 - **The first tool loop is written by hand** against the plain API. An agent SDK may come later, with an ADR
-  comparing the two.
-- US$20 monthly spend limit, set in the provider console.
-- Each conversation is traced: model calls, tool calls, and the resulting ledger transaction.
+  comparing the two. By hand, because it teaches what a framework does, can be explained in an interview, keeps
+  model fallback and tracing in plain view, and the agent has too few tools for a framework to save much.
+- **The models cost nothing.** No provider account has a payment method, and no Claude key or subscription is
+  used.
+- The default model's free limits, read in AI Studio on 2026-12-10, are 30 requests/min, 16,000 tokens/min and
+  14,400 requests/day. Providers can change them.
+- Groq's free limits, read the same day, are the same for Qwen 3.8 27B and `gpt-oss-120b`: 30 requests/min,
+  8,000 tokens/min, 1,000 requests/day and 200,000 tokens/day. Each model request must therefore stay well under
+  8,000 tokens.
+- When every quota is used up, the chat says it is unavailable and everything else keeps working.
+- Each conversation is traced: model calls (including which model answered), tool calls, and the resulting
+  ledger transaction.
 
 ### 8.5 Evals
 
 About 30 scripted scenarios: normal purchases, ambiguous requests, over-limit requests, wrong category,
 approval needed, revoked mandate, and prompt injection through product descriptions and chat.
 
+- Each run is pinned to one model, with fallback off, so results are not mixed. The results confirm or replace
+  the default model.
 - **Task success** is reported and may be below 100%.
-- **Limit violations** must be zero, judged from the ledger, not from what the agent says.
+- **Limit violations** must be zero on every model tested, judged from the ledger, not from what the agent says.
 - Results go in `docs/results/`.
 
 ## 9. Demo server
@@ -204,9 +223,10 @@ One AWS EC2 VM running Docker Compose, created by Terraform. `make demo-up` prov
 - Only the reverse proxy is reachable (§3). Admin routes are not routed through it.
 - No signup. `make demo-up` creates a few demo users with funds, a card and fresh passwords, and prints them
   for you to share. Several people can use separate users at once.
-- Rate limits on login, vault routes and agent chat, and a cap on agent messages per user, within the monthly
-  spend limit.
-- The UI says the money and cards are fake and asks visitors not to enter personal data.
+- Rate limits on login, vault routes and agent chat, and a cap on agent messages per user.
+- The UI says the money and cards are fake and asks visitors not to enter personal data. It also says chats go
+  to third-party AI services, which may use them to improve their products.
+- A recorded video of the agent is the backup if the free quotas run out during a demo.
 - Anything an admin would do during a demo, such as closing a statement, you run from your own machine over
   SSH.
 
@@ -236,7 +256,7 @@ Hours are rough estimates; at 8 h a week the total is 5 to 6 months. Each phase 
 | 2 | Card vault, catalog and checkout, statements, bill payment | 30 |
 | 3 | Web UI and reverse proxy | 25 |
 | 4 | Agent study, MCP server, hand-written loop, agent token | 30 |
-| 5 | Mandates, approvals, evals | 30 |
+| 5 | Mandates, approvals, evals, recorded agent video | 30 |
 | 6 | Terraform demo server, video, README | 15 |
 
 In phase 4 the agent buys under a fixed test mandate; phase 5 adds the real limits. The demo server is not
@@ -259,6 +279,7 @@ Write each when its phase starts, from 0018.
 | Mandate enforced by the Ledger Service | limits in the prompt or in the agent service |
 | Mandate as a server-side record | cryptographically signed mandates |
 | Hand-written agent loop first | starting with a framework |
+| Free open-weight models behind one OpenAI-compatible client | Claude API; local Ollama; self-hosting on the demo server |
 | Python agent service | TypeScript |
 | On-demand server, public while up | local only; 24/7 hosting; screen share only |
 | USD replaces BRL | keeping BRL; supporting both |
