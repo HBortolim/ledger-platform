@@ -43,12 +43,18 @@ func (r *PostingRepository) Post(ctx context.Context, tx domain.LedgerTransactio
 		return err
 	}
 
-	lockedBalances, lockedSeqs, err := lockAccounts(ctx, dbtx, sortedAccountIDs(tx.Entries))
+	locked, err := lockAccounts(ctx, dbtx, sortedAccountIDs(tx.Entries))
 	if err != nil {
 		return err
 	}
 
-	if err := r.checkAvailableBalance(tx.Entries, lockedBalances); err != nil {
+	for _, id := range sortedAccountIDs(tx.Entries) {
+		if locked[id].accountType == domain.AccountCard {
+			return domain.ErrCardAccountNotPostable{AccountID: id}
+		}
+	}
+
+	if err := checkAvailableBalance(tx.Entries, locked); err != nil {
 		return err
 	}
 
@@ -57,26 +63,33 @@ func (r *PostingRepository) Post(ctx context.Context, tx domain.LedgerTransactio
 		return err
 	}
 
-	// Safe only while the row locks are held: the counters cannot move before commit.
-	tx.Entries = assignEntrySeqs(tx.Entries, lockedSeqs)
-
-	if err := insertLedgerTransaction(ctx, dbtx, tx); err != nil {
-		return err
-	}
-
-	if err := insertLedgerEntries(ctx, dbtx, tx.Entries); err != nil {
-		return err
-	}
-
-	if err := applyBalanceDeltas(ctx, dbtx, tx.Entries); err != nil {
-		return err
-	}
-
-	if err := insertOutboxRow(ctx, dbtx, tx); err != nil {
+	if err := writePosting(ctx, dbtx, tx, locked); err != nil {
 		return err
 	}
 
 	return dbtx.Commit(ctx)
+}
+
+// writePosting stores a transaction whose accounts the caller has locked and checked: entry
+// seqs, header, entries, balances, outbox. Safe only while the row locks are held, because the
+// counters cannot move before commit.
+func writePosting(ctx context.Context, tx pgx.Tx, t domain.LedgerTransaction, locked map[uuid.UUID]lockedAccount) error {
+	seqs := make(map[uuid.UUID]int64, len(locked))
+	for id, a := range locked {
+		seqs[id] = a.entrySeq
+	}
+	t.Entries = assignEntrySeqs(t.Entries, seqs)
+
+	if err := insertLedgerTransaction(ctx, tx, t); err != nil {
+		return err
+	}
+	if err := insertLedgerEntries(ctx, tx, t.Entries); err != nil {
+		return err
+	}
+	if err := applyBalanceDeltas(ctx, tx, t.Entries); err != nil {
+		return err
+	}
+	return insertOutboxRow(ctx, tx, t)
 }
 
 // GetTransactionByID retrieves a transaction and its entries. Returns ErrNotFound when absent.
@@ -200,35 +213,6 @@ func upsertAccountLocks(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) error {
 	return br.Close()
 }
 
-// lockAccounts returns each account's cached balance and its last handed-out entry seq.
-func lockAccounts(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (balances map[uuid.UUID]decimal.Decimal, entrySeqs map[uuid.UUID]int64, err error) {
-	balances = make(map[uuid.UUID]decimal.Decimal, len(ids))
-	entrySeqs = make(map[uuid.UUID]int64, len(ids))
-	for _, id := range ids {
-		var (
-			balStr string
-			seq    int64
-		)
-		err := tx.QueryRow(ctx,
-			`SELECT balance::text, entry_seq
-			   FROM ledger_db.account_balances_locked
-			  WHERE account_id = $1
-			    FOR UPDATE`,
-			id,
-		).Scan(&balStr, &seq)
-		if err != nil {
-			return nil, nil, fmt.Errorf("lock account %s: %w", id, err)
-		}
-		d, err := decimal.NewFromString(balStr)
-		if err != nil {
-			return nil, nil, fmt.Errorf("parse locked balance for %s: %w", id, err)
-		}
-		balances[id] = d
-		entrySeqs[id] = seq
-	}
-	return balances, entrySeqs, nil
-}
-
 // assignEntrySeqs returns a copy so the caller's entries are not mutated.
 func assignEntrySeqs(entries []domain.LedgerEntry, lockedSeqs map[uuid.UUID]int64) []domain.LedgerEntry {
 	next := make(map[uuid.UUID]int64, len(lockedSeqs))
@@ -244,10 +228,10 @@ func assignEntrySeqs(entries []domain.LedgerEntry, lockedSeqs map[uuid.UUID]int6
 	return out
 }
 
-// checkAvailableBalance exempts only the configured system funding account, which mirrors all
-// money in circulation and must go negative (ADR-0008). Never exempt "account has no lock row":
-// every account gets one at 0 on first touch.
-func (r *PostingRepository) checkAvailableBalance(entries []domain.LedgerEntry, balances map[uuid.UUID]decimal.Decimal) error {
+// checkAvailableBalance applies each account's own floor, read under its row lock. A nil floor
+// (the system funding account, ADR-0008) never blocks a debit. Never infer a floor from "account
+// has no lock row": every account gets one at 0 on first touch.
+func checkAvailableBalance(entries []domain.LedgerEntry, locked map[uuid.UUID]lockedAccount) error {
 	totalDebit := make(map[uuid.UUID]decimal.Decimal)
 	for _, e := range entries {
 		if e.EntryType == domain.Debit {
@@ -255,10 +239,7 @@ func (r *PostingRepository) checkAvailableBalance(entries []domain.LedgerEntry, 
 		}
 	}
 	for accountID, debitAmt := range totalDebit {
-		if accountID == r.systemAccountID {
-			continue
-		}
-		if balances[accountID].LessThan(debitAmt) {
+		if !locked[accountID].account(accountID).CanDebit(debitAmt) {
 			return domain.ErrInsufficientFunds{AccountID: accountID}
 		}
 	}

@@ -35,7 +35,7 @@ func TestPostingHTTP(t *testing.T) {
 
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	handler.RegisterRoutes(router, pool, h, handler.NewReconciliationHandler(nil))
+	handler.RegisterRoutes(router, pool, h, handler.NewReconciliationHandler(nil), handler.NewCardHandler(service.NewCardService(repo)))
 
 	postJSON := func(t *testing.T, body any) *httptest.ResponseRecorder {
 		t.Helper()

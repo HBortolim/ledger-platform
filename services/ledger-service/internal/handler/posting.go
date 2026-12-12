@@ -119,6 +119,7 @@ func (h *PostingHandler) renderPostError(c *gin.Context, err error) {
 	var dailyCapErr domain.ErrDailyCapExceeded
 	var unbalancedErr domain.ErrUnbalanced
 	var invalidAmountErr domain.ErrInvalidAmount
+	var notPostableErr domain.ErrCardAccountNotPostable
 
 	switch {
 	case errors.As(err, &dupErr):
@@ -132,6 +133,8 @@ func (h *PostingHandler) renderPostError(c *gin.Context, err error) {
 		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "UNBALANCED", Message: unbalancedErr.Error()})
 	case errors.As(err, &invalidAmountErr):
 		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "INVALID_AMOUNT", Message: invalidAmountErr.Error()})
+	case errors.As(err, &notPostableErr):
+		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "CARD_ACCOUNT_NOT_POSTABLE", Message: notPostableErr.Error()})
 	case errors.As(err, &insufficientErr):
 		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "INSUFFICIENT_FUNDS", Message: insufficientErr.Error()})
 	case errors.As(err, &dailyCapErr):

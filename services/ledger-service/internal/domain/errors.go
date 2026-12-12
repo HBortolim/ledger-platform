@@ -54,3 +54,18 @@ func (e ErrInvalidAmount) Error() string {
 type ErrReconciliationInProgress struct{}
 
 func (ErrReconciliationInProgress) Error() string { return "a reconciliation pass is already running" }
+
+var (
+	ErrAccountNotFound = errors.New("account not found")
+	// ErrAccountConflict: the id exists with another type or minimum balance.
+	ErrAccountConflict = errors.New("account already exists with a different type or limit")
+)
+
+// ErrCardAccountNotPostable: card accounts move only through holds, captures and refunds.
+type ErrCardAccountNotPostable struct {
+	AccountID uuid.UUID
+}
+
+func (e ErrCardAccountNotPostable) Error() string {
+	return fmt.Sprintf("account %s is a card account and cannot be used in a posting", e.AccountID)
+}

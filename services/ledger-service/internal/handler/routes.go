@@ -7,7 +7,7 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 )
 
-func RegisterRoutes(r *gin.Engine, pool *pgxpool.Pool, postingHandler *PostingHandler, reconciliationHandler *ReconciliationHandler) {
+func RegisterRoutes(r *gin.Engine, pool *pgxpool.Pool, postingHandler *PostingHandler, reconciliationHandler *ReconciliationHandler, cardHandler *CardHandler) {
 	hc := r.Group("/health")
 	{
 		hc.GET("/live", live)
@@ -21,6 +21,8 @@ func RegisterRoutes(r *gin.Engine, pool *pgxpool.Pool, postingHandler *PostingHa
 	v1 := traced.Group("/ledger")
 	{
 		v1.POST("/postings", postingHandler.PostPosting)
+		v1.POST("/accounts", cardHandler.CreateAccount)
+		v1.GET("/accounts/:id", cardHandler.GetAccount)
 	}
 
 	admin := traced.Group("/admin")
