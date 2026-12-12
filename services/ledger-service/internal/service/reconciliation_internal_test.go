@@ -23,8 +23,10 @@ type fakeReconRepo struct {
 	invariant domain.InvariantFindings
 	drift     domain.DriftFindings
 	supply    domain.MoneySupply
+	below     domain.BelowMinimumFindings
+	captures  domain.CaptureFindings
 
-	invariantErr, driftErr, supplyErr, lockErr error
+	invariantErr, driftErr, supplyErr, belowErr, capturesErr, lockErr error
 	notAcquired                                bool
 	blockInvariantUntilDone                    bool
 
@@ -53,6 +55,16 @@ func (f *fakeReconRepo) ProjectionDrift(ctx context.Context, g time.Duration, li
 func (f *fakeReconRepo) MoneySupply(ctx context.Context) (domain.MoneySupply, error) {
 	f.calls = append(f.calls, "money_supply")
 	return f.supply, f.supplyErr
+}
+
+func (f *fakeReconRepo) BelowMinimum(ctx context.Context, limit int) (domain.BelowMinimumFindings, error) {
+	f.calls = append(f.calls, "below_minimum")
+	return f.below, f.belowErr
+}
+
+func (f *fakeReconRepo) CaptureMismatches(ctx context.Context, limit int) (domain.CaptureFindings, error) {
+	f.calls = append(f.calls, "capture_mismatch")
+	return f.captures, f.capturesErr
 }
 
 func (f *fakeReconRepo) AcquirePassLock(ctx context.Context) (func(), bool, error) {
@@ -309,5 +321,62 @@ func TestReconciliationRun_Timeout_StillReleasesTheLock(t *testing.T) {
 	}
 	if runs("error")-errRuns != 1 {
 		t.Error("a timed-out pass counts as result=error")
+	}
+}
+
+func TestReconciliationRun_CardChecks_CountTrueTotalsAndLog(t *testing.T) {
+	holdID := uuid.New()
+	repo := &fakeReconRepo{
+		below: domain.BelowMinimumFindings{Total: 7, Sample: []domain.BelowMinimum{
+			{AccountID: uuid.New(), Balance: decimal.RequireFromString("-100.01"), Minimum: decimal.RequireFromString("-100")},
+		}},
+		captures: domain.CaptureFindings{Total: 3, Sample: []domain.CaptureMismatch{
+			{Kind: domain.CaptureAmountMismatch, HoldID: &holdID, TransactionID: uuid.New(),
+				HoldCaptured: decimal.RequireFromString("44"), LedgerAmount: decimal.RequireFromString("45")},
+			{Kind: domain.HoldWithoutCapture, HoldID: &holdID},
+			{Kind: domain.CaptureWithoutHold, TransactionID: uuid.New()},
+		}},
+	}
+	svc := NewReconciliationService(repo, testReconOpts)
+	below, caps, driftRuns, last := drifts("below_minimum"), drifts("capture_mismatch"), runs("drift"), lastSuccess()
+	logs := captureLogs(t)
+
+	report, err := svc.Run(context.Background())
+	if err != nil {
+		t.Fatalf("Run() = %v, want nil: drift is not a failure", err)
+	}
+	if report.Clean() {
+		t.Error("report with card findings must not be clean")
+	}
+	if got := drifts("below_minimum") - below; got != 7 {
+		t.Errorf("drift{below_minimum} moved by %v, want the true total 7", got)
+	}
+	if got := drifts("capture_mismatch") - caps; got != 3 {
+		t.Errorf("drift{capture_mismatch} moved by %v, want 3", got)
+	}
+	if got := runs("drift") - driftRuns; got != 1 {
+		t.Errorf("runs{drift} moved by %v, want 1", got)
+	}
+	if lastSuccess() != last {
+		t.Error("last-success gauge must not advance on drift")
+	}
+	// 1 below minimum + 3 capture mismatches + 1 summary.
+	if recs := logRecords(t, logs); len(recs) != 5 {
+		t.Errorf("got %d log lines, want 5: %v", len(recs), recs)
+	}
+}
+
+func TestReconciliationRun_CardCheckError_FailsTheRun(t *testing.T) {
+	repo := &fakeReconRepo{capturesErr: errors.New("boom")}
+	svc := NewReconciliationService(repo, testReconOpts)
+	errRuns := runs("error")
+	if _, err := svc.Run(context.Background()); err == nil {
+		t.Fatal("Run() = nil, want the capture check error")
+	}
+	if got := runs("error") - errRuns; got != 1 {
+		t.Errorf("runs{error} moved by %v, want 1", got)
+	}
+	if repo.releases != 1 {
+		t.Errorf("releases = %d, want 1", repo.releases)
 	}
 }

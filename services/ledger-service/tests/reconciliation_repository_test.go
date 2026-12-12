@@ -481,3 +481,160 @@ func systemCachedBalance(t *testing.T, ownerDSN string) decimal.Decimal {
 	}
 	return dec(s)
 }
+
+// TestReconciliationRepository_Cards covers the v2 checks: a balance under its account's minimum,
+// and a capture that disagrees with its hold. Each is corrupted through the owner connection,
+// which is the only way these states can exist.
+func TestReconciliationRepository_Cards(t *testing.T) {
+	f, _, _ := newReconFixture(t)
+	ctx := context.Background()
+	posting := repository.NewPostingRepository(f.app, testDailyCap, systemFundingAccountID)
+
+	// capturedCard authorizes 60.00 and captures 45.00, then returns the ids.
+	capturedCard := func(t *testing.T) (card, merchant, holdID, captureTx uuid.UUID) {
+		t.Helper()
+		card, merchant = newCardAndMerchant(t, posting, "100.00")
+		h, _, err := posting.Authorize(ctx, newHold(t, card, merchant, "60.00"), holdTTL)
+		if err != nil {
+			t.Fatalf("Authorize() = %v", err)
+		}
+		captureTx = uuid.New()
+		if _, err := posting.Capture(ctx, h.ID, captureTx, money(t, "45.00")); err != nil {
+			t.Fatalf("Capture() = %v", err)
+		}
+		return card, merchant, h.ID, captureTx
+	}
+
+	t.Run("Clean/AuthorizeCaptureRefund", func(t *testing.T) {
+		f.reset()
+		_, _, _, captureTx := capturedCard(t)
+		if _, err := posting.Refund(ctx, uuid.New(), captureTx, money(t, "20.00")); err != nil {
+			t.Fatalf("Refund() = %v", err)
+		}
+		below, err := f.repo.BelowMinimum(ctx, 50)
+		if err != nil || !below.Clean() {
+			t.Errorf("BelowMinimum() = %+v, err=%v, want clean", below, err)
+		}
+		captures, err := f.repo.CaptureMismatches(ctx, 50)
+		if err != nil || !captures.Clean() {
+			t.Errorf("CaptureMismatches() = %+v, err=%v, want clean", captures, err)
+		}
+	})
+
+	t.Run("BelowMinimum/CardPastItsLimitAndWalletBelowZero", func(t *testing.T) {
+		f.reset()
+		card, _ := newCardAndMerchant(t, posting, "100.00")
+		wallet := uuid.New()
+		healthy := uuid.New()
+		f.setCached(wallet, "-0.01")
+		f.setCached(healthy, "5.00")
+		f.exec(`UPDATE ledger_db.account_balances_locked SET balance = -100.01 WHERE account_id = $1`, card)
+
+		got, err := f.repo.BelowMinimum(ctx, 50)
+		if err != nil {
+			t.Fatalf("BelowMinimum() = %v", err)
+		}
+		if got.Total != 2 || len(got.Sample) != 2 || got.Truncated() {
+			t.Fatalf("got %+v, want the card and the wallet only", got)
+		}
+		byID := map[uuid.UUID]domain.BelowMinimum{}
+		for _, s := range got.Sample {
+			byID[s.AccountID] = s
+		}
+		if c := byID[card]; !c.Balance.Equal(dec("-100.01")) || !c.Minimum.Equal(dec("-100")) {
+			t.Errorf("card finding = %+v, want balance -100.01 under minimum -100", c)
+		}
+		if w := byID[wallet]; !w.Balance.Equal(dec("-0.01")) || !w.Minimum.IsZero() {
+			t.Errorf("wallet finding = %+v, want balance -0.01 under minimum 0", w)
+		}
+	})
+
+	t.Run("BelowMinimum/SystemAccountHasNoFloor", func(t *testing.T) {
+		f.reset()
+		f.exec(`UPDATE ledger_db.account_balances_locked SET balance = -1000000 WHERE account_id = $1`, systemFundingAccountID)
+		got, err := f.repo.BelowMinimum(ctx, 50)
+		if err != nil || !got.Clean() {
+			t.Errorf("BelowMinimum() = %+v, err=%v, want clean: the system account has no minimum", got, err)
+		}
+	})
+
+	t.Run("BelowMinimum/TotalIsTrueCountUnderLimit", func(t *testing.T) {
+		f.reset()
+		for i := 0; i < 4; i++ {
+			f.setCached(uuid.New(), "-1.00")
+		}
+		got, err := f.repo.BelowMinimum(ctx, 2)
+		if err != nil {
+			t.Fatalf("BelowMinimum() = %v", err)
+		}
+		if got.Total != 4 || len(got.Sample) != 2 || !got.Truncated() {
+			t.Errorf("got Total=%d len=%d truncated=%v, want 4/2/true", got.Total, len(got.Sample), got.Truncated())
+		}
+	})
+
+	t.Run("Captures/HoldAmountDiffersFromEntry", func(t *testing.T) {
+		f.reset()
+		_, _, holdID, captureTx := capturedCard(t)
+		f.exec(`UPDATE ledger_db.holds SET captured_amount = 44.00 WHERE id = $1`, holdID)
+
+		got, err := f.repo.CaptureMismatches(ctx, 50)
+		if err != nil {
+			t.Fatalf("CaptureMismatches() = %v", err)
+		}
+		if got.Total != 1 || len(got.Sample) != 1 {
+			t.Fatalf("got %+v, want exactly one finding", got)
+		}
+		s := got.Sample[0]
+		if s.Kind != domain.CaptureAmountMismatch || s.TransactionID != captureTx ||
+			s.HoldID == nil || *s.HoldID != holdID ||
+			!s.HoldCaptured.Equal(dec("44")) || !s.LedgerAmount.Equal(dec("45")) {
+			t.Errorf("finding = %+v, want AMOUNT_MISMATCH hold 44.00 vs ledger 45.00", s)
+		}
+	})
+
+	t.Run("Captures/CaptureWithNoHold", func(t *testing.T) {
+		f.reset()
+		card, merchant := newCardAndMerchant(t, posting, "100.00")
+		tx := uuid.New()
+		f.exec(`INSERT INTO ledger_db.ledger_transactions(id, type) VALUES ($1, 'CARD_CAPTURE')`, tx)
+		f.entry(tx, card, "DEBIT", "10.00", "1 minute")
+		f.entry(tx, merchant, "CREDIT", "10.00", "1 minute")
+
+		got, err := f.repo.CaptureMismatches(ctx, 50)
+		if err != nil {
+			t.Fatalf("CaptureMismatches() = %v", err)
+		}
+		if got.Total != 1 || got.Sample[0].Kind != domain.CaptureWithoutHold || got.Sample[0].TransactionID != tx || got.Sample[0].HoldID != nil {
+			t.Errorf("got %+v, want one CAPTURE_WITHOUT_HOLD for %s", got, tx)
+		}
+	})
+
+	t.Run("Captures/CapturedHoldWithNoTransaction", func(t *testing.T) {
+		f.reset()
+		card, merchant := newCardAndMerchant(t, posting, "100.00")
+		h, _, err := posting.Authorize(ctx, newHold(t, card, merchant, "30.00"), holdTTL)
+		if err != nil {
+			t.Fatalf("Authorize() = %v", err)
+		}
+		f.exec(`UPDATE ledger_db.holds SET status = 'CAPTURED', captured_amount = 30.00 WHERE id = $1`, h.ID)
+
+		got, err := f.repo.CaptureMismatches(ctx, 50)
+		if err != nil {
+			t.Fatalf("CaptureMismatches() = %v", err)
+		}
+		if got.Total != 1 || got.Sample[0].Kind != domain.HoldWithoutCapture || got.Sample[0].HoldID == nil || *got.Sample[0].HoldID != h.ID {
+			t.Errorf("got %+v, want one HOLD_WITHOUT_CAPTURE for %s", got, h.ID)
+		}
+	})
+
+	t.Run("Report/CleanIncludesTheNewChecks", func(t *testing.T) {
+		r := domain.ReconciliationReport{BelowMinimum: domain.BelowMinimumFindings{Total: 1}}
+		if r.Clean() {
+			t.Error("a report with a below-minimum finding must not be clean")
+		}
+		r = domain.ReconciliationReport{CaptureMismatch: domain.CaptureFindings{Total: 1}}
+		if r.Clean() {
+			t.Error("a report with a capture mismatch must not be clean")
+		}
+	})
+}

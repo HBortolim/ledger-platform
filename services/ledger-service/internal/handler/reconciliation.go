@@ -46,13 +46,43 @@ type moneySupplyResponse struct {
 	CachedTotal string `json:"cachedTotal"`
 }
 
+type belowMinimumFindingResponse struct {
+	AccountID string `json:"accountId"`
+	Balance   string `json:"balance"`
+	Minimum   string `json:"minimum"`
+}
+
+type belowMinimumResponse struct {
+	Clean        bool                          `json:"clean"`
+	FindingCount int                           `json:"findingCount"`
+	Truncated    bool                          `json:"truncated"`
+	Findings     []belowMinimumFindingResponse `json:"findings"`
+}
+
+type captureFindingResponse struct {
+	Kind          string  `json:"kind"`
+	HoldID        *string `json:"holdId"`
+	TransactionID *string `json:"transactionId"`
+	HoldCaptured  string  `json:"holdCaptured"`
+	LedgerAmount  string  `json:"ledgerAmount"`
+}
+
+type captureMismatchResponse struct {
+	Clean        bool                     `json:"clean"`
+	FindingCount int                      `json:"findingCount"`
+	Truncated    bool                     `json:"truncated"`
+	Findings     []captureFindingResponse `json:"findings"`
+}
+
 type reconciliationResponse struct {
-	RanAt       time.Time           `json:"ranAt"`
-	DurationMs  int64               `json:"durationMs"`
-	Clean       bool                `json:"clean"`
-	Invariant   invariantResponse   `json:"invariant"`
-	Projection  projectionResponse  `json:"projection"`
-	MoneySupply moneySupplyResponse `json:"moneySupply"`
+	RanAt           time.Time               `json:"ranAt"`
+	DurationMs      int64                   `json:"durationMs"`
+	Clean           bool                    `json:"clean"`
+	Invariant       invariantResponse       `json:"invariant"`
+	Projection      projectionResponse      `json:"projection"`
+	MoneySupply     moneySupplyResponse     `json:"moneySupply"`
+	BelowMinimum    belowMinimumResponse    `json:"belowMinimum"`
+	CaptureMismatch captureMismatchResponse `json:"captureMismatch"`
 }
 
 func renderReconciliation(r domain.ReconciliationReport) reconciliationResponse {
@@ -73,6 +103,31 @@ func renderReconciliation(r domain.ReconciliationReport) reconciliationResponse 
 			Actual:    f.Actual.StringFixed(2),
 		})
 	}
+	below := make([]belowMinimumFindingResponse, 0, len(r.BelowMinimum.Sample))
+	for _, f := range r.BelowMinimum.Sample {
+		below = append(below, belowMinimumFindingResponse{
+			AccountID: f.AccountID.String(),
+			Balance:   f.Balance.StringFixed(2),
+			Minimum:   f.Minimum.StringFixed(2),
+		})
+	}
+	captures := make([]captureFindingResponse, 0, len(r.CaptureMismatch.Sample))
+	for _, f := range r.CaptureMismatch.Sample {
+		item := captureFindingResponse{
+			Kind:         string(f.Kind),
+			HoldCaptured: f.HoldCaptured.StringFixed(2),
+			LedgerAmount: f.LedgerAmount.StringFixed(2),
+		}
+		if f.HoldID != nil {
+			id := f.HoldID.String()
+			item.HoldID = &id
+		}
+		if f.Kind != domain.HoldWithoutCapture {
+			id := f.TransactionID.String()
+			item.TransactionID = &id
+		}
+		captures = append(captures, item)
+	}
 	return reconciliationResponse{
 		RanAt:      r.RanAt,
 		DurationMs: r.Duration.Milliseconds(),
@@ -91,6 +146,14 @@ func renderReconciliation(r domain.ReconciliationReport) reconciliationResponse 
 			CachedClean: r.MoneySupply.CachedClean(),
 			LedgerTotal: r.MoneySupply.LedgerTotal.StringFixed(2),
 			CachedTotal: r.MoneySupply.CachedTotal.StringFixed(2),
+		},
+		BelowMinimum: belowMinimumResponse{
+			Clean: r.BelowMinimum.Clean(), FindingCount: r.BelowMinimum.Total,
+			Truncated: r.BelowMinimum.Truncated(), Findings: below,
+		},
+		CaptureMismatch: captureMismatchResponse{
+			Clean: r.CaptureMismatch.Clean(), FindingCount: r.CaptureMismatch.Total,
+			Truncated: r.CaptureMismatch.Truncated(), Findings: captures,
 		},
 	}
 }
