@@ -16,6 +16,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.ledger.wallet.application.command.TransferCommand;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
+import com.ledger.wallet.application.idempotency.IdempotentExecutor;
 import com.ledger.wallet.application.ledger.LedgerGateway;
 import com.ledger.wallet.application.ledger.LedgerPosting;
 import com.ledger.wallet.application.ledger.PostPostingResult;
@@ -59,7 +60,8 @@ class CreateTransferUseCaseTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new CreateTransferUseCase(walletRepository, idempotencyService, ledgerGateway);
+        useCase =
+                new CreateTransferUseCase(walletRepository, new IdempotentExecutor(idempotencyService), ledgerGateway);
         userId = UUID.randomUUID();
         sourceId = UUID.randomUUID();
         destinationId = UUID.randomUUID();
