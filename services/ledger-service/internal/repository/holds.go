@@ -78,32 +78,22 @@ func (r *PostingRepository) GetHold(ctx context.Context, holdID uuid.UUID) (doma
 // id with the same card, merchant and amount returns the original hold (created=false); the same
 // id with anything else is ErrHoldConflict.
 func (r *PostingRepository) Authorize(ctx context.Context, h domain.Hold, ttl time.Duration) (hold domain.Hold, created bool, err error) {
+	if h.CardAccountID == h.MerchantAccountID {
+		return domain.Hold{}, false, domain.ErrAccountNotFound
+	}
 	dbtx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return domain.Hold{}, false, fmt.Errorf("begin tx: %w", err)
 	}
 	defer dbtx.Rollback(ctx) //nolint:errcheck
 
-	ids := []uuid.UUID{h.CardAccountID, h.MerchantAccountID}
-	if h.CardAccountID == h.MerchantAccountID {
-		return domain.Hold{}, false, domain.ErrAccountNotFound
-	}
-	sorted := sortedUUIDs(ids)
-	locked, err := lockAccounts(ctx, dbtx, sorted)
+	locked, err := lockAccounts(ctx, dbtx, sortedUUIDs([]uuid.UUID{h.CardAccountID, h.MerchantAccountID}))
 	if err != nil {
 		return domain.Hold{}, false, err
 	}
 
-	existing, err := scanHold(dbtx.QueryRow(ctx, `SELECT `+holdColumns+` FROM ledger_db.holds WHERE id = $1`, h.ID))
-	switch {
-	case err == nil:
-		if existing.CardAccountID != h.CardAccountID || existing.MerchantAccountID != h.MerchantAccountID ||
-			!existing.Amount.Decimal().Equal(h.Amount.Decimal()) {
-			return domain.Hold{}, false, domain.ErrHoldConflict
-		}
-		return existing, false, nil
-	case !errors.Is(err, domain.ErrHoldNotFound):
-		return domain.Hold{}, false, err
+	if existing, found, err := replayOrConflict(ctx, dbtx, h); err != nil || found {
+		return existing, false, err
 	}
 
 	card, merchant := locked[h.CardAccountID], locked[h.MerchantAccountID]
@@ -112,45 +102,15 @@ func (r *PostingRepository) Authorize(ctx context.Context, h domain.Hold, ttl ti
 	}
 
 	// Under the card's row lock no other authorization, capture or void on this card can run, so
-	// the reservation sum cannot change before commit.
-	held, err := activeHeld(ctx, dbtx, h.CardAccountID)
-	if err != nil {
+	// what the next two checks read cannot change before commit.
+	if err := checkAvailableCredit(ctx, dbtx, card.account(h.CardAccountID), h.Amount.Decimal()); err != nil {
 		return domain.Hold{}, false, err
 	}
-	account := card.account(h.CardAccountID)
-	account.Held = held
-	available, _ := account.Available()
-	amount := h.Amount.Decimal()
-	if amount.GreaterThan(available) {
-		return domain.Hold{}, false, domain.ErrInsufficientCredit{AccountID: h.CardAccountID}
-	}
-
-	// The cap counts what the card spent today plus what it reserved today, plus this hold.
-	spent, err := todaysDebitTotal(ctx, dbtx, h.CardAccountID)
-	if err != nil {
+	if err := checkHoldDailyCap(ctx, dbtx, h.CardAccountID, h.Amount.Decimal(), r.dailyCap); err != nil {
 		return domain.Hold{}, false, err
 	}
-	var reservedStr string
-	if err := dbtx.QueryRow(ctx,
-		`SELECT COALESCE(SUM(amount), 0)::text FROM ledger_db.holds
-		  WHERE card_account_id = $1 AND status = 'ACTIVE' AND expires_at > clock_timestamp()
-		    AND created_at >= date_trunc('day', now())`,
-		h.CardAccountID).Scan(&reservedStr); err != nil {
-		return domain.Hold{}, false, fmt.Errorf("sum today's holds: %w", err)
-	}
-	reserved, err := decimal.NewFromString(reservedStr)
-	if err != nil {
-		return domain.Hold{}, false, fmt.Errorf("parse today's holds: %w", err)
-	}
-	if attempted := spent.Add(reserved).Add(amount); attempted.GreaterThan(r.dailyCap) {
-		return domain.Hold{}, false, domain.ErrDailyCapExceeded{AccountID: h.CardAccountID, Limit: r.dailyCap, Attempted: attempted}
-	}
 
-	stored, err := scanHold(dbtx.QueryRow(ctx,
-		`INSERT INTO ledger_db.holds(id, card_account_id, merchant_account_id, amount, expires_at)
-		 VALUES ($1, $2, $3, $4::numeric, clock_timestamp() + $5 * interval '1 second')
-		 RETURNING `+holdColumns,
-		h.ID, h.CardAccountID, h.MerchantAccountID, h.Amount.String(), ttl.Seconds()))
+	stored, err := insertHold(ctx, dbtx, h, ttl)
 	if err != nil {
 		return domain.Hold{}, false, err
 	}
@@ -158,6 +118,79 @@ func (r *PostingRepository) Authorize(ctx context.Context, h domain.Hold, ttl ti
 		return domain.Hold{}, false, fmt.Errorf("commit: %w", err)
 	}
 	return stored, true, nil
+}
+
+// replayOrConflict looks the hold id up. found=true with a nil error is an identical replay;
+// the same id with another card, merchant or amount is ErrHoldConflict.
+func replayOrConflict(ctx context.Context, tx pgx.Tx, h domain.Hold) (existing domain.Hold, found bool, err error) {
+	existing, err = scanHold(tx.QueryRow(ctx, `SELECT `+holdColumns+` FROM ledger_db.holds WHERE id = $1`, h.ID))
+	if errors.Is(err, domain.ErrHoldNotFound) {
+		return domain.Hold{}, false, nil
+	}
+	if err != nil {
+		return domain.Hold{}, false, err
+	}
+	if existing.CardAccountID != h.CardAccountID || existing.MerchantAccountID != h.MerchantAccountID ||
+		!existing.Amount.Decimal().Equal(h.Amount.Decimal()) {
+		return domain.Hold{}, false, domain.ErrHoldConflict
+	}
+	return existing, true, nil
+}
+
+// checkAvailableCredit compares the amount with balance - minimum - active holds.
+func checkAvailableCredit(ctx context.Context, tx pgx.Tx, card domain.Account, amount decimal.Decimal) error {
+	held, err := activeHeld(ctx, tx, card.ID)
+	if err != nil {
+		return err
+	}
+	card.Held = held
+	if available, _ := card.Available(); amount.GreaterThan(available) {
+		return domain.ErrInsufficientCredit{AccountID: card.ID}
+	}
+	return nil
+}
+
+// checkHoldDailyCap counts what the card spent today, plus what it reserved today, plus this hold.
+func checkHoldDailyCap(ctx context.Context, tx pgx.Tx, cardID uuid.UUID, amount, dailyCap decimal.Decimal) error {
+	spent, err := todaysDebitTotal(ctx, tx, cardID)
+	if err != nil {
+		return err
+	}
+	reserved, err := todaysActiveHolds(ctx, tx, cardID)
+	if err != nil {
+		return err
+	}
+	if attempted := spent.Add(reserved).Add(amount); attempted.GreaterThan(dailyCap) {
+		return domain.ErrDailyCapExceeded{AccountID: cardID, Limit: dailyCap, Attempted: attempted}
+	}
+	return nil
+}
+
+// todaysActiveHolds is the sum of live holds created today (a hold from an earlier day is not
+// counted against today's cap).
+func todaysActiveHolds(ctx context.Context, tx pgx.Tx, cardID uuid.UUID) (decimal.Decimal, error) {
+	var s string
+	err := tx.QueryRow(ctx,
+		`SELECT COALESCE(SUM(amount), 0)::text FROM ledger_db.holds
+		  WHERE card_account_id = $1 AND status = 'ACTIVE' AND expires_at > clock_timestamp()
+		    AND created_at >= date_trunc('day', now())`,
+		cardID).Scan(&s)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("sum today's holds: %w", err)
+	}
+	d, err := decimal.NewFromString(s)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("parse today's holds: %w", err)
+	}
+	return d, nil
+}
+
+func insertHold(ctx context.Context, tx pgx.Tx, h domain.Hold, ttl time.Duration) (domain.Hold, error) {
+	return scanHold(tx.QueryRow(ctx,
+		`INSERT INTO ledger_db.holds(id, card_account_id, merchant_account_id, amount, expires_at)
+		 VALUES ($1, $2, $3, $4::numeric, clock_timestamp() + $5 * interval '1 second')
+		 RETURNING `+holdColumns,
+		h.ID, h.CardAccountID, h.MerchantAccountID, h.Amount.String(), ttl.Seconds()))
 }
 
 // Void releases a hold's reservation. Voiding twice, or after expiry, succeeds and changes nothing.
