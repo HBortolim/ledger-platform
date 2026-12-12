@@ -21,6 +21,7 @@ type CardRepository interface {
 	Void(ctx context.Context, holdID uuid.UUID) (domain.Hold, error)
 	GetHold(ctx context.Context, holdID uuid.UUID) (domain.Hold, error)
 	Capture(ctx context.Context, holdID, txID uuid.UUID, amount domain.Money) (bool, error)
+	Refund(ctx context.Context, txID, captureTxID uuid.UUID, amount domain.Money) (bool, error)
 	GetTransactionByID(ctx context.Context, id uuid.UUID) (domain.LedgerTransaction, error)
 }
 
@@ -130,6 +131,27 @@ func (s *CardService) Capture(ctx context.Context, in CaptureInput) (tx domain.L
 	return tx, created, err
 }
 
+type RefundInput struct {
+	TransactionID        uuid.UUID
+	CaptureTransactionID uuid.UUID
+	Amount               string
+}
+
+// Refund returns the posted transaction; created=false means it was already refunded with this id.
+func (s *CardService) Refund(ctx context.Context, in RefundInput) (tx domain.LedgerTransaction, created bool, err error) {
+	amount, err := domain.NewMoney(in.Amount)
+	if err != nil {
+		return domain.LedgerTransaction{}, false, domain.ErrInvalidAmount{Reason: err.Error()}
+	}
+	created, err = s.repo.Refund(ctx, in.TransactionID, in.CaptureTransactionID, amount)
+	metrics.HoldsTotal.WithLabelValues("refund", holdOutcome(created, err)).Inc()
+	if err != nil {
+		return domain.LedgerTransaction{}, false, err
+	}
+	tx, err = s.repo.GetTransactionByID(ctx, in.TransactionID)
+	return tx, created, err
+}
+
 func (s *CardService) GetHold(ctx context.Context, holdID uuid.UUID) (domain.Hold, error) {
 	return s.repo.GetHold(ctx, holdID)
 }
@@ -139,17 +161,19 @@ func (s *CardService) GetHold(ctx context.Context, holdID uuid.UUID) (domain.Hol
 func holdOutcome(created bool, err error) string {
 	var (
 		credit    domain.ErrInsufficientCredit
+		funds     domain.ErrInsufficientFunds
 		dailyCap  domain.ErrDailyCapExceeded
 		invalidOK = errors.Is(err, domain.ErrHoldConflict) || errors.Is(err, domain.ErrHoldNotFound) ||
 			errors.Is(err, domain.ErrHoldNotActive) || errors.Is(err, domain.ErrAccountNotFound) ||
-			errors.Is(err, domain.ErrHoldExpired) || errors.Is(err, domain.ErrCaptureExceedsHold)
+			errors.Is(err, domain.ErrHoldExpired) || errors.Is(err, domain.ErrCaptureExceedsHold) ||
+			errors.Is(err, domain.ErrNotACapture) || errors.Is(err, domain.ErrRefundExceedsCapture)
 	)
 	switch {
 	case err == nil && created:
 		return "created"
 	case err == nil:
 		return "replay"
-	case invalidOK, errors.As(err, &credit), errors.As(err, &dailyCap):
+	case invalidOK, errors.As(err, &credit), errors.As(err, &dailyCap), errors.As(err, &funds):
 		return "rejected"
 	default:
 		return "error"

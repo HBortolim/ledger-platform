@@ -23,6 +23,7 @@ const (
 	TransactionWithdrawal  TransactionType = "WITHDRAWAL"
 	TransactionReversal    TransactionType = "REVERSAL"
 	TransactionCardCapture TransactionType = "CARD_CAPTURE"
+	TransactionCardRefund  TransactionType = "CARD_REFUND"
 )
 
 type LedgerEntry struct {
