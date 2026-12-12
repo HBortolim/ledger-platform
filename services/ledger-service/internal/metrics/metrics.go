@@ -58,3 +58,9 @@ func init() {
 		ReconciliationDriftTotal.WithLabelValues(c)
 	}
 }
+
+// HoldsTotal operation: authorize, void. status: created, replay, rejected, error.
+var HoldsTotal = promauto.NewCounterVec(prometheus.CounterOpts{
+	Name: "ledger_holds_total",
+	Help: "Total card hold operations, labeled by operation and outcome.",
+}, []string{"operation", "status"})

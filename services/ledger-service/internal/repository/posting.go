@@ -182,7 +182,10 @@ func allAccountIDs(entries []domain.LedgerEntry) []uuid.UUID {
 // sortedAccountIDs sorts debit and credit accounts alike, so every posting locks in the same
 // order and overlapping postings cannot deadlock.
 func sortedAccountIDs(entries []domain.LedgerEntry) []uuid.UUID {
-	ids := allAccountIDs(entries)
+	return sortedUUIDs(allAccountIDs(entries))
+}
+
+func sortedUUIDs(ids []uuid.UUID) []uuid.UUID {
 	sort.Slice(ids, func(i, j int) bool {
 		return ids[i].String() < ids[j].String()
 	})
@@ -253,21 +256,9 @@ func checkDailyTransferCap(ctx context.Context, tx pgx.Tx, entries []domain.Ledg
 		}
 	}
 	for accountID, amount := range debitTotals {
-		var sumStr string
-		err := tx.QueryRow(ctx,
-			`SELECT COALESCE(SUM(amount),0)::text
-			   FROM ledger_db.ledger_entries
-			  WHERE account_id = $1
-			    AND entry_type = 'DEBIT'
-			    AND created_at >= date_trunc('day', now())`,
-			accountID,
-		).Scan(&sumStr)
+		todaysDebits, err := todaysDebitTotal(ctx, tx, accountID)
 		if err != nil {
-			return fmt.Errorf("sum today's debits for %s: %w", accountID, err)
-		}
-		todaysDebits, err := decimal.NewFromString(sumStr)
-		if err != nil {
-			return fmt.Errorf("parse today's debits for %s: %w", accountID, err)
+			return err
 		}
 		attempted := todaysDebits.Add(amount)
 		if attempted.GreaterThan(dailyCap) {
@@ -275,6 +266,26 @@ func checkDailyTransferCap(ctx context.Context, tx pgx.Tx, entries []domain.Ledg
 		}
 	}
 	return nil
+}
+
+func todaysDebitTotal(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) (decimal.Decimal, error) {
+	var sumStr string
+	err := tx.QueryRow(ctx,
+		`SELECT COALESCE(SUM(amount),0)::text
+		   FROM ledger_db.ledger_entries
+		  WHERE account_id = $1
+		    AND entry_type = 'DEBIT'
+		    AND created_at >= date_trunc('day', now())`,
+		accountID,
+	).Scan(&sumStr)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("sum today's debits for %s: %w", accountID, err)
+	}
+	d, err := decimal.NewFromString(sumStr)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("parse today's debits for %s: %w", accountID, err)
+	}
+	return d, nil
 }
 
 func insertLedgerTransaction(ctx context.Context, tx pgx.Tx, t domain.LedgerTransaction) error {

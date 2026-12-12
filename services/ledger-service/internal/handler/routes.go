@@ -23,6 +23,9 @@ func RegisterRoutes(r *gin.Engine, pool *pgxpool.Pool, postingHandler *PostingHa
 		v1.POST("/postings", postingHandler.PostPosting)
 		v1.POST("/accounts", cardHandler.CreateAccount)
 		v1.GET("/accounts/:id", cardHandler.GetAccount)
+		v1.POST("/holds", cardHandler.Authorize)
+		v1.GET("/holds/:id", cardHandler.GetHold)
+		v1.POST("/holds/:id/void", cardHandler.Void)
 	}
 
 	admin := traced.Group("/admin")

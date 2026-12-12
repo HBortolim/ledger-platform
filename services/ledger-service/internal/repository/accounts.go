@@ -42,6 +42,9 @@ func lockAccounts(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUI
 			    FOR UPDATE`,
 			id,
 		).Scan(&balStr, &minStr, &accType, &seq)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrAccountNotFound
+		}
 		if err != nil {
 			return nil, fmt.Errorf("lock account %s: %w", id, err)
 		}
@@ -112,6 +115,11 @@ func (r *PostingRepository) GetAccount(ctx context.Context, id uuid.UUID) (domai
 		return domain.Account{}, fmt.Errorf("parse balance for %s: %w", id, err)
 	}
 	acc := domain.Account{ID: id, Type: domain.AccountType(accType), Balance: bal}
+	if acc.Type == domain.AccountCard {
+		if acc.Held, err = activeHeld(ctx, r.pool, id); err != nil {
+			return domain.Account{}, err
+		}
+	}
 	if minStr != nil {
 		m, err := decimal.NewFromString(*minStr)
 		if err != nil {

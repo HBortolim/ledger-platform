@@ -82,7 +82,7 @@ func main() {
 	}
 	postingSvc := service.NewPostingService(postingRepo)
 	postingHandler := handler.NewPostingHandler(postingSvc)
-	cardHandler := handler.NewCardHandler(service.NewCardService(postingRepo))
+	cardHandler := handler.NewCardHandler(service.NewCardService(postingRepo, service.WithHoldTTL(cfg.HoldTTL)))
 
 	reconRepo := repository.NewReconciliationRepository(pool)
 	reconSvc := service.NewReconciliationService(reconRepo, service.ReconciliationOptions{

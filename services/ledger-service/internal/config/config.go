@@ -17,6 +17,7 @@ type Config struct {
 	AppPort          string
 	DailyTransferCap decimal.Decimal
 	SystemAccountID  uuid.UUID
+	HoldTTL          time.Duration
 
 	ReconciliationEnabled  bool
 	ReconciliationInterval time.Duration
@@ -77,12 +78,25 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("invalid RECONCILIATION_INTERVAL %q: must be positive", reconIntervalStr)
 	}
 
+	holdTTLStr := os.Getenv("HOLD_TTL")
+	if holdTTLStr == "" {
+		holdTTLStr = "168h"
+	}
+	holdTTL, err := time.ParseDuration(holdTTLStr)
+	if err != nil {
+		return nil, fmt.Errorf("invalid HOLD_TTL %q: %w", holdTTLStr, err)
+	}
+	if holdTTL <= 0 {
+		return nil, fmt.Errorf("invalid HOLD_TTL %q: must be positive", holdTTLStr)
+	}
+
 	return &Config{
 		DatabaseURL:      dbURL,
 		KafkaBrokers:     strings.Split(brokers, ","),
 		AppPort:          ":" + port,
 		DailyTransferCap: dailyCap,
 		SystemAccountID:  systemAccountID,
+		HoldTTL:          holdTTL,
 
 		ReconciliationEnabled:  reconEnabled,
 		ReconciliationInterval: reconInterval,
