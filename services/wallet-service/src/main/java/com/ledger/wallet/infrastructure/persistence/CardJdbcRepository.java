@@ -14,7 +14,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CardJdbcRepository implements CardRepository {
 
-    private static final String COLUMNS = "id, owner_id, credit_limit, created_at";
+    private static final String FIND_BY_OWNER =
+            "SELECT id, owner_id, credit_limit, created_at FROM wallet_db.cards WHERE owner_id = :ownerId";
+    private static final String FIND_BY_ID =
+            "SELECT id, owner_id, credit_limit, created_at FROM wallet_db.cards WHERE id = :id";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -25,22 +28,14 @@ public class CardJdbcRepository implements CardRepository {
     @Override
     public Optional<Card> findByOwner(UUID ownerId) {
         return jdbc
-                .query(
-                        "SELECT " + COLUMNS + " FROM wallet_db.cards WHERE owner_id = :ownerId",
-                        new MapSqlParameterSource("ownerId", ownerId),
-                        CardJdbcRepository::mapRow)
+                .query(FIND_BY_OWNER, new MapSqlParameterSource("ownerId", ownerId), CardJdbcRepository::mapRow)
                 .stream()
                 .findFirst();
     }
 
     @Override
     public Optional<Card> findById(UUID cardId) {
-        return jdbc
-                .query(
-                        "SELECT " + COLUMNS + " FROM wallet_db.cards WHERE id = :id",
-                        new MapSqlParameterSource("id", cardId),
-                        CardJdbcRepository::mapRow)
-                .stream()
+        return jdbc.query(FIND_BY_ID, new MapSqlParameterSource("id", cardId), CardJdbcRepository::mapRow).stream()
                 .findFirst();
     }
 
