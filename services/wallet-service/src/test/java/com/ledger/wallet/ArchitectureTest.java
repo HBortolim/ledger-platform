@@ -14,10 +14,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code freeze(...)} rules record known violations in {@code src/test/resources/archunit_store}
- * and fail only on new ones. Commit the store when it shrinks.
- */
+/** Every rule is strict: there is no store of known violations, so a new one fails the build. */
 @AnalyzeClasses(packages = "com.ledger.wallet", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 
