@@ -232,7 +232,7 @@ func assertLedgerSchemaHealthy(t *testing.T, ctx context.Context, ownerDSN, appD
 	}
 	defer func() { _ = conn.Close(ctx) }()
 
-	for _, table := range []string{"ledger_transactions", "ledger_entries", "account_balances_locked", "outbox"} {
+	for _, table := range []string{"ledger_transactions", "ledger_entries", "account_balances_locked", "outbox", "holds"} {
 		var found int
 		err := conn.QueryRow(ctx,
 			"SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ledger_db' AND table_name = $1",
@@ -303,6 +303,10 @@ func assertLedgerSchemaHealthy(t *testing.T, ctx context.Context, ownerDSN, appD
 		"UPDATE ledger_db.account_balances_locked SET balance = balance WHERE account_id = '%s'", testLockAccount))
 	assertDenied("DELETE on account_balances_locked", fmt.Sprintf(
 		"DELETE FROM ledger_db.account_balances_locked WHERE account_id = '%s'", testLockAccount))
+
+	// holds: never deleted; ACTIVE -> CAPTURED/VOIDED is an UPDATE.
+	assertAllowed("SELECT on holds", "SELECT * FROM ledger_db.holds")
+	assertDenied("DELETE on holds", "DELETE FROM ledger_db.holds")
 
 	// outbox: full CRUD (the worker needs to mark rows published and prune old ones).
 	assertAllowed("INSERT on outbox", "INSERT INTO ledger_db.outbox(topic, key, payload) VALUES ('test.topic', 'grant-check', '{}'::jsonb)")
