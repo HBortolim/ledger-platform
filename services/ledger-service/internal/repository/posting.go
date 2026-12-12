@@ -74,11 +74,7 @@ func (r *PostingRepository) Post(ctx context.Context, tx domain.LedgerTransactio
 // seqs, header, entries, balances, outbox. Safe only while the row locks are held, because the
 // counters cannot move before commit.
 func writePosting(ctx context.Context, tx pgx.Tx, t domain.LedgerTransaction, locked map[uuid.UUID]lockedAccount) error {
-	seqs := make(map[uuid.UUID]int64, len(locked))
-	for id, a := range locked {
-		seqs[id] = a.entrySeq
-	}
-	t.Entries = assignEntrySeqs(t.Entries, seqs)
+	t.Entries = assignEntrySeqs(t.Entries, locked)
 
 	if err := insertLedgerTransaction(ctx, tx, t); err != nil {
 		return err
@@ -214,10 +210,10 @@ func upsertAccountLocks(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) error {
 }
 
 // assignEntrySeqs returns a copy so the caller's entries are not mutated.
-func assignEntrySeqs(entries []domain.LedgerEntry, lockedSeqs map[uuid.UUID]int64) []domain.LedgerEntry {
-	next := make(map[uuid.UUID]int64, len(lockedSeqs))
-	for id, seq := range lockedSeqs {
-		next[id] = seq
+func assignEntrySeqs(entries []domain.LedgerEntry, locked map[uuid.UUID]lockedAccount) []domain.LedgerEntry {
+	next := make(map[uuid.UUID]int64, len(locked))
+	for id, a := range locked {
+		next[id] = a.entrySeq
 	}
 	out := make([]domain.LedgerEntry, len(entries))
 	for i, e := range entries {
