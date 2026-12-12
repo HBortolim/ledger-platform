@@ -76,6 +76,9 @@ var (
 	// different details. Never a silent success.
 	ErrHoldConflict  = errors.New("hold id already used with different details")
 	ErrHoldNotActive = errors.New("hold is not active")
+	ErrHoldExpired   = errors.New("hold has expired")
+	// ErrCaptureExceedsHold: a capture may take up to the hold's amount, never more.
+	ErrCaptureExceedsHold = errors.New("capture exceeds the hold amount")
 )
 
 // ErrInsufficientCredit: the card's available credit (balance - minimum - active holds) is below the amount.

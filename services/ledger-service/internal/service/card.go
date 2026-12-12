@@ -20,6 +20,8 @@ type CardRepository interface {
 	Authorize(ctx context.Context, h domain.Hold, ttl time.Duration) (domain.Hold, bool, error)
 	Void(ctx context.Context, holdID uuid.UUID) (domain.Hold, error)
 	GetHold(ctx context.Context, holdID uuid.UUID) (domain.Hold, error)
+	Capture(ctx context.Context, holdID, txID uuid.UUID, amount domain.Money) (bool, error)
+	GetTransactionByID(ctx context.Context, id uuid.UUID) (domain.LedgerTransaction, error)
 }
 
 // CardService is the home of the card routes: accounts now, holds, captures and refunds later.
@@ -106,6 +108,28 @@ func (s *CardService) Void(ctx context.Context, holdID uuid.UUID) (domain.Hold, 
 	return hold, err
 }
 
+type CaptureInput struct {
+	HoldID        uuid.UUID
+	TransactionID uuid.UUID
+	Amount        string
+}
+
+// Capture returns the posted transaction; created=false means it was already captured with this id.
+func (s *CardService) Capture(ctx context.Context, in CaptureInput) (tx domain.LedgerTransaction, created bool, err error) {
+	amount, err := domain.NewMoney(in.Amount)
+	if err != nil {
+		return domain.LedgerTransaction{}, false, domain.ErrInvalidAmount{Reason: err.Error()}
+	}
+	created, err = s.repo.Capture(ctx, in.HoldID, in.TransactionID, amount)
+	metrics.HoldsTotal.WithLabelValues("capture", holdOutcome(created, err)).Inc()
+	if err != nil {
+		return domain.LedgerTransaction{}, false, err
+	}
+	// Re-read so CreatedAt is Postgres's clock, as PostingService.Post does.
+	tx, err = s.repo.GetTransactionByID(ctx, in.TransactionID)
+	return tx, created, err
+}
+
 func (s *CardService) GetHold(ctx context.Context, holdID uuid.UUID) (domain.Hold, error) {
 	return s.repo.GetHold(ctx, holdID)
 }
@@ -117,7 +141,8 @@ func holdOutcome(created bool, err error) string {
 		credit    domain.ErrInsufficientCredit
 		dailyCap  domain.ErrDailyCapExceeded
 		invalidOK = errors.Is(err, domain.ErrHoldConflict) || errors.Is(err, domain.ErrHoldNotFound) ||
-			errors.Is(err, domain.ErrHoldNotActive) || errors.Is(err, domain.ErrAccountNotFound)
+			errors.Is(err, domain.ErrHoldNotActive) || errors.Is(err, domain.ErrAccountNotFound) ||
+			errors.Is(err, domain.ErrHoldExpired) || errors.Is(err, domain.ErrCaptureExceedsHold)
 	)
 	switch {
 	case err == nil && created:
