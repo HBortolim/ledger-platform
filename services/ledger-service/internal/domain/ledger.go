@@ -18,10 +18,11 @@ const (
 type TransactionType string
 
 const (
-	TransactionTransfer   TransactionType = "TRANSFER"
-	TransactionDeposit    TransactionType = "DEPOSIT"
-	TransactionWithdrawal TransactionType = "WITHDRAWAL"
-	TransactionReversal   TransactionType = "REVERSAL"
+	TransactionTransfer    TransactionType = "TRANSFER"
+	TransactionDeposit     TransactionType = "DEPOSIT"
+	TransactionWithdrawal  TransactionType = "WITHDRAWAL"
+	TransactionReversal    TransactionType = "REVERSAL"
+	TransactionCardCapture TransactionType = "CARD_CAPTURE"
 )
 
 type LedgerEntry struct {

@@ -230,3 +230,97 @@ func (r *PostingRepository) Void(ctx context.Context, holdID uuid.UUID) (domain.
 	}
 	return h, nil
 }
+
+// Capture turns an active hold into a posted transaction: debit the card, credit the merchant,
+// for up to the hold's amount. One capture per hold: the rest of the reservation is released.
+// It is idempotent on txID: the same id with the same amount returns created=false; the same id
+// with another amount, or already used by anything but this hold's capture, is ErrHoldConflict.
+//
+// No credit-limit or daily-cap check: the hold reserved the credit and passed the cap when it was authorized.
+func (r *PostingRepository) Capture(ctx context.Context, holdID, txID uuid.UUID, amount domain.Money) (created bool, err error) {
+	// The card and merchant never change, so reading them before the locks is safe; the status is re-read after.
+	probe, err := r.GetHold(ctx, holdID)
+	if err != nil {
+		return false, err
+	}
+
+	dbtx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return false, fmt.Errorf("begin tx: %w", err)
+	}
+	defer dbtx.Rollback(ctx) //nolint:errcheck
+
+	locked, err := lockAccounts(ctx, dbtx, sortedUUIDs([]uuid.UUID{probe.CardAccountID, probe.MerchantAccountID}))
+	if err != nil {
+		return false, err
+	}
+	// After the lock, so expiry is judged at the moment nothing else can touch the card.
+	h, err := scanHold(dbtx.QueryRow(ctx, `SELECT `+holdColumns+` FROM ledger_db.holds WHERE id = $1`, holdID))
+	if err != nil {
+		return false, err
+	}
+
+	if replay, err := captureReplay(ctx, dbtx, h, txID, amount); err != nil || replay {
+		return false, err
+	}
+	if err := checkCapturable(h, amount); err != nil {
+		return false, err
+	}
+
+	tx := domain.LedgerTransaction{
+		ID:   txID,
+		Type: domain.TransactionCardCapture,
+		Entries: []domain.LedgerEntry{
+			{ID: uuid.New(), TransactionID: txID, AccountID: h.CardAccountID, EntryType: domain.Debit, Amount: amount},
+			{ID: uuid.New(), TransactionID: txID, AccountID: h.MerchantAccountID, EntryType: domain.Credit, Amount: amount},
+		},
+	}
+	if err := writePosting(ctx, dbtx, tx, locked); err != nil {
+		return false, err
+	}
+	if _, err := dbtx.Exec(ctx,
+		`UPDATE ledger_db.holds
+		    SET status = 'CAPTURED', captured_amount = $2::numeric, captured_transaction_id = $3
+		  WHERE id = $1`,
+		holdID, amount.String(), txID); err != nil {
+		return false, fmt.Errorf("mark hold captured: %w", err)
+	}
+	if err := dbtx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit: %w", err)
+	}
+	return true, nil
+}
+
+// captureReplay reports whether txID is this hold's own capture, for the same amount. A
+// transaction id that exists for anything else, or for another amount, is ErrHoldConflict.
+func captureReplay(ctx context.Context, tx pgx.Tx, h domain.Hold, txID uuid.UUID, amount domain.Money) (bool, error) {
+	if h.CapturedTransactionID != nil && *h.CapturedTransactionID == txID {
+		if !h.CapturedAmount.Equal(amount.Decimal()) {
+			return false, domain.ErrHoldConflict
+		}
+		return true, nil
+	}
+	var exists bool
+	if err := tx.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM ledger_db.ledger_transactions WHERE id = $1)`, txID).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check transaction id: %w", err)
+	}
+	if exists {
+		return false, domain.ErrHoldConflict
+	}
+	return false, nil
+}
+
+func checkCapturable(h domain.Hold, amount domain.Money) error {
+	switch h.Status {
+	case domain.HoldExpired:
+		return domain.ErrHoldExpired
+	case domain.HoldActive:
+	default:
+		return domain.ErrHoldNotActive
+	}
+	if amount.GreaterThan(h.Amount) {
+		return domain.ErrCaptureExceedsHold
+	}
+	return nil
+}

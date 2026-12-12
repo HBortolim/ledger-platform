@@ -19,6 +19,7 @@ type cardService interface {
 	Authorize(ctx context.Context, in service.AuthorizeInput) (domain.Hold, bool, error)
 	Void(ctx context.Context, holdID uuid.UUID) (domain.Hold, error)
 	GetHold(ctx context.Context, holdID uuid.UUID) (domain.Hold, error)
+	Capture(ctx context.Context, in service.CaptureInput) (domain.LedgerTransaction, bool, error)
 }
 
 type CardHandler struct {
@@ -183,6 +184,36 @@ func (h *CardHandler) Void(c *gin.Context) {
 	c.JSON(http.StatusOK, renderHold(hold))
 }
 
+type captureRequest struct {
+	TransactionID uuid.UUID `json:"transactionId" binding:"required"`
+	Amount        string    `json:"amount" binding:"required"`
+}
+
+func (h *CardHandler) Capture(c *gin.Context) {
+	holdID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, errorResponse{Code: "INVALID_ID"})
+		return
+	}
+	var req captureRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "VALIDATION_ERROR", Message: err.Error()})
+		return
+	}
+	tx, created, err := h.svc.Capture(c.Request.Context(), service.CaptureInput{
+		HoldID: holdID, TransactionID: req.TransactionID, Amount: req.Amount,
+	})
+	if err != nil {
+		renderCardError(c, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	c.JSON(status, renderPosting(tx))
+}
+
 func renderCardError(c *gin.Context, err error) {
 	var invalid domain.ErrInvalidAmount
 	var credit domain.ErrInsufficientCredit
@@ -196,6 +227,10 @@ func renderCardError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, errorResponse{Code: "HOLD_NOT_FOUND"})
 	case errors.Is(err, domain.ErrHoldConflict):
 		c.JSON(http.StatusConflict, errorResponse{Code: "HOLD_CONFLICT", Message: err.Error()})
+	case errors.Is(err, domain.ErrHoldExpired):
+		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "HOLD_EXPIRED", Message: err.Error()})
+	case errors.Is(err, domain.ErrCaptureExceedsHold):
+		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "CAPTURE_EXCEEDS_HOLD", Message: err.Error()})
 	case errors.Is(err, domain.ErrHoldNotActive):
 		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "HOLD_NOT_ACTIVE", Message: err.Error()})
 	case errors.As(err, &invalid):
