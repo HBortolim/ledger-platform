@@ -74,15 +74,63 @@ func (m MoneySupply) UncleanCount() int {
 	return count
 }
 
+// Check 4
+
+// BelowMinimum is an account whose cached balance is under its floor: a wallet under zero, a card
+// past its credit limit. The posting path refuses these, so a finding means something bypassed it.
+type BelowMinimum struct {
+	AccountID uuid.UUID
+	Balance   decimal.Decimal
+	Minimum   decimal.Decimal
+}
+
+type BelowMinimumFindings struct {
+	Total  int
+	Sample []BelowMinimum
+}
+
+func (f BelowMinimumFindings) Clean() bool     { return f.Total == 0 }
+func (f BelowMinimumFindings) Truncated() bool { return f.Total > len(f.Sample) }
+
+// Check 5
+
+// CaptureMismatchKind says how a hold and its capture transaction disagree.
+type CaptureMismatchKind string
+
+const (
+	CaptureAmountMismatch CaptureMismatchKind = "AMOUNT_MISMATCH"      // hold.captured_amount differs from the card debit
+	CaptureWithoutHold    CaptureMismatchKind = "CAPTURE_WITHOUT_HOLD" // CARD_CAPTURE no hold points at
+	HoldWithoutCapture    CaptureMismatchKind = "HOLD_WITHOUT_CAPTURE" // CAPTURED hold with no capture transaction
+)
+
+type CaptureMismatch struct {
+	Kind          CaptureMismatchKind
+	HoldID        *uuid.UUID      // nil for CaptureWithoutHold
+	TransactionID uuid.UUID       // zero for HoldWithoutCapture
+	HoldCaptured  decimal.Decimal // zero for CaptureWithoutHold
+	LedgerAmount  decimal.Decimal // zero for HoldWithoutCapture
+}
+
+type CaptureFindings struct {
+	Total  int
+	Sample []CaptureMismatch
+}
+
+func (f CaptureFindings) Clean() bool     { return f.Total == 0 }
+func (f CaptureFindings) Truncated() bool { return f.Total > len(f.Sample) }
+
 // Full Check Report
 type ReconciliationReport struct {
-	RanAt       time.Time
-	Duration    time.Duration
-	Invariant   InvariantFindings
-	Projection  DriftFindings
-	MoneySupply MoneySupply
+	RanAt           time.Time
+	Duration        time.Duration
+	Invariant       InvariantFindings
+	Projection      DriftFindings
+	MoneySupply     MoneySupply
+	BelowMinimum    BelowMinimumFindings
+	CaptureMismatch CaptureFindings
 }
 
 func (r ReconciliationReport) Clean() bool {
-	return r.Invariant.Clean() && r.Projection.Clean() && r.MoneySupply.Clean()
+	return r.Invariant.Clean() && r.Projection.Clean() && r.MoneySupply.Clean() &&
+		r.BelowMinimum.Clean() && r.CaptureMismatch.Clean()
 }

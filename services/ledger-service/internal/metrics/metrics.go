@@ -34,7 +34,7 @@ var ReconciliationRunsTotal = promauto.NewCounterVec(prometheus.CounterOpts{
 // ReconciliationDriftTotal keeps growing while drift persists: alert on increase(), not the value.
 var ReconciliationDriftTotal = promauto.NewCounterVec(prometheus.CounterOpts{
 	Name: "ledger_reconciliation_drift_total",
-	Help: "Findings reported by drifting reconciliation passes, labeled by check (invariant, projection, money_supply).",
+	Help: "Findings reported by drifting reconciliation passes, labeled by check (invariant, projection, money_supply, below_minimum, capture_mismatch).",
 }, []string{"check"})
 
 // ReconciliationLastSuccess only advances on a clean pass, so its age also grows under drift.
@@ -54,7 +54,7 @@ func init() {
 	for _, r := range []string{"ok", "drift", "error"} {
 		ReconciliationRunsTotal.WithLabelValues(r)
 	}
-	for _, c := range []string{"invariant", "projection", "money_supply"} {
+	for _, c := range []string{"invariant", "projection", "money_supply", "below_minimum", "capture_mismatch"} {
 		ReconciliationDriftTotal.WithLabelValues(c)
 	}
 }

@@ -14,6 +14,8 @@ type ReconciliationRepository interface {
 	UnbalancedTransactions(ctx context.Context, window time.Duration, limit int) (domain.InvariantFindings, error)
 	ProjectionDrift(ctx context.Context, grace time.Duration, limit int) (domain.DriftFindings, error)
 	MoneySupply(ctx context.Context) (domain.MoneySupply, error)
+	BelowMinimum(ctx context.Context, limit int) (domain.BelowMinimumFindings, error)
+	CaptureMismatches(ctx context.Context, limit int) (domain.CaptureFindings, error)
 
 	AcquirePassLock(ctx context.Context) (release func(), acquired bool, err error)
 }
@@ -92,6 +94,18 @@ func (s *ReconciliationService) runChecks(ctx context.Context) (domain.Reconcili
 	}
 	report.MoneySupply = supply
 
+	below, err := s.repo.BelowMinimum(ctx, domain.MaxReportedFindings)
+	if err != nil {
+		return report, fmt.Errorf("minimum balance check: %w", err)
+	}
+	report.BelowMinimum = below
+
+	captures, err := s.repo.CaptureMismatches(ctx, domain.MaxReportedFindings)
+	if err != nil {
+		return report, fmt.Errorf("capture check: %w", err)
+	}
+	report.CaptureMismatch = captures
+
 	return report, nil
 }
 
@@ -100,6 +114,8 @@ func (s *ReconciliationService) countDrift(r domain.ReconciliationReport) {
 	metrics.ReconciliationDriftTotal.WithLabelValues("invariant").Add(float64(r.Invariant.Total))
 	metrics.ReconciliationDriftTotal.WithLabelValues("projection").Add(float64(r.Projection.Total))
 	metrics.ReconciliationDriftTotal.WithLabelValues("money_supply").Add(float64(r.MoneySupply.UncleanCount()))
+	metrics.ReconciliationDriftTotal.WithLabelValues("below_minimum").Add(float64(r.BelowMinimum.Total))
+	metrics.ReconciliationDriftTotal.WithLabelValues("capture_mismatch").Add(float64(r.CaptureMismatch.Total))
 }
 
 func (s *ReconciliationService) logDrift(ctx context.Context, r domain.ReconciliationReport) {
@@ -124,10 +140,34 @@ func (s *ReconciliationService) logDrift(ctx context.Context, r domain.Reconcili
 			slog.String("ledger_total", r.MoneySupply.LedgerTotal.String()),
 			slog.String("cached_total", r.MoneySupply.CachedTotal.String()))
 	}
+	for _, f := range r.BelowMinimum.Sample {
+		slog.ErrorContext(ctx, "reconciliation drift: below_minimum",
+			slog.String("check", "below_minimum"),
+			slog.String("account_id", f.AccountID.String()),
+			slog.String("balance", f.Balance.String()),
+			slog.String("minimum", f.Minimum.String()))
+	}
+	for _, f := range r.CaptureMismatch.Sample {
+		holdID := ""
+		if f.HoldID != nil {
+			holdID = f.HoldID.String()
+		}
+		slog.ErrorContext(ctx, "reconciliation drift: capture_mismatch",
+			slog.String("check", "capture_mismatch"),
+			slog.String("kind", string(f.Kind)),
+			slog.String("hold_id", holdID),
+			slog.String("transaction_id", f.TransactionID.String()),
+			slog.String("hold_captured", f.HoldCaptured.String()),
+			slog.String("ledger_amount", f.LedgerAmount.String()))
+	}
 	slog.ErrorContext(ctx, "reconciliation drift detected",
 		slog.Int("invariant_findings", r.Invariant.Total),
 		slog.Bool("invariant_truncated", r.Invariant.Truncated()),
 		slog.Int("projection_findings", r.Projection.Total),
 		slog.Bool("projection_truncated", r.Projection.Truncated()),
-		slog.Int("money_supply_unclean_totals", r.MoneySupply.UncleanCount()))
+		slog.Int("money_supply_unclean_totals", r.MoneySupply.UncleanCount()),
+		slog.Int("below_minimum_findings", r.BelowMinimum.Total),
+		slog.Bool("below_minimum_truncated", r.BelowMinimum.Truncated()),
+		slog.Int("capture_mismatch_findings", r.CaptureMismatch.Total),
+		slog.Bool("capture_mismatch_truncated", r.CaptureMismatch.Truncated()))
 }

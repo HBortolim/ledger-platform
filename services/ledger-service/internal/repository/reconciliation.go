@@ -151,6 +151,112 @@ func (r *ReconciliationRepository) MoneySupply(ctx context.Context) (domain.Mone
 	return domain.MoneySupply{LedgerTotal: ledgerTotal, CachedTotal: cachedTotal}, nil
 }
 
+// BelowMinimum lists accounts whose cached balance is under their floor. A NULL minimum (the
+// system account) has no floor and never matches.
+func (r *ReconciliationRepository) BelowMinimum(ctx context.Context, limit int) (domain.BelowMinimumFindings, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT account_id, balance::text, min_balance::text, COUNT(*) OVER () AS total
+		FROM ledger_db.account_balances_locked
+		WHERE balance < min_balance
+		ORDER BY account_id
+		LIMIT $1`, limit)
+	if err != nil {
+		return domain.BelowMinimumFindings{}, fmt.Errorf("query below minimum: %w", err)
+	}
+	defer rows.Close()
+
+	var out domain.BelowMinimumFindings
+	for rows.Next() {
+		var (
+			id                 uuid.UUID
+			balanceTxt, minTxt string
+			total              int
+		)
+		if err := rows.Scan(&id, &balanceTxt, &minTxt, &total); err != nil {
+			return domain.BelowMinimumFindings{}, fmt.Errorf("scan below minimum: %w", err)
+		}
+		balance, err := decimal.NewFromString(balanceTxt)
+		if err != nil {
+			return domain.BelowMinimumFindings{}, fmt.Errorf("parse balance: %w", err)
+		}
+		minimum, err := decimal.NewFromString(minTxt)
+		if err != nil {
+			return domain.BelowMinimumFindings{}, fmt.Errorf("parse minimum: %w", err)
+		}
+		out.Total = total
+		out.Sample = append(out.Sample, domain.BelowMinimum{AccountID: id, Balance: balance, Minimum: minimum})
+	}
+	if err := rows.Err(); err != nil {
+		return domain.BelowMinimumFindings{}, fmt.Errorf("iterate rows: %w", err)
+	}
+	return out, nil
+}
+
+// CaptureMismatches compares each capture transaction with the hold that produced it. The card
+// debit is the ledger's side of the capture; the hold's captured_amount is the hold's side.
+func (r *ReconciliationRepository) CaptureMismatches(ctx context.Context, limit int) (domain.CaptureFindings, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT kind, hold_id, transaction_id, hold_captured::text, ledger_amount::text, COUNT(*) OVER () AS total
+		FROM (
+			SELECT CASE WHEN h.id IS NULL THEN 'CAPTURE_WITHOUT_HOLD'
+			            WHEN t.id IS NULL THEN 'HOLD_WITHOUT_CAPTURE'
+			            ELSE 'AMOUNT_MISMATCH' END AS kind,
+			       h.id AS hold_id,
+			       COALESCE(t.id, '00000000-0000-0000-0000-000000000000') AS transaction_id,
+			       COALESCE(h.captured_amount, 0) AS hold_captured,
+			       COALESCE(d.amount, 0) AS ledger_amount,
+			       COALESCE(t.created_at, h.created_at) AS at
+			FROM ledger_db.holds h
+			FULL OUTER JOIN (
+				SELECT id, created_at FROM ledger_db.ledger_transactions WHERE type = 'CARD_CAPTURE'
+			) t ON t.id = h.captured_transaction_id
+			LEFT JOIN (
+				SELECT transaction_id, SUM(amount) AS amount
+				FROM ledger_db.ledger_entries WHERE entry_type = 'DEBIT'
+				GROUP BY transaction_id
+			) d ON d.transaction_id = t.id
+			WHERE (h.id IS NULL OR h.status = 'CAPTURED') AND
+			      (h.id IS NULL OR t.id IS NULL OR h.captured_amount <> COALESCE(d.amount, 0))
+		) x
+		ORDER BY at, hold_id, transaction_id
+		LIMIT $1`, limit)
+	if err != nil {
+		return domain.CaptureFindings{}, fmt.Errorf("query capture mismatches: %w", err)
+	}
+	defer rows.Close()
+
+	var out domain.CaptureFindings
+	for rows.Next() {
+		var (
+			kind               string
+			holdID             *uuid.UUID
+			txID               uuid.UUID
+			heldTxt, ledgerTxt string
+			total              int
+		)
+		if err := rows.Scan(&kind, &holdID, &txID, &heldTxt, &ledgerTxt, &total); err != nil {
+			return domain.CaptureFindings{}, fmt.Errorf("scan capture mismatch: %w", err)
+		}
+		held, err := decimal.NewFromString(heldTxt)
+		if err != nil {
+			return domain.CaptureFindings{}, fmt.Errorf("parse captured amount: %w", err)
+		}
+		ledger, err := decimal.NewFromString(ledgerTxt)
+		if err != nil {
+			return domain.CaptureFindings{}, fmt.Errorf("parse ledger amount: %w", err)
+		}
+		out.Total = total
+		out.Sample = append(out.Sample, domain.CaptureMismatch{
+			Kind: domain.CaptureMismatchKind(kind), HoldID: holdID, TransactionID: txID,
+			HoldCaptured: held, LedgerAmount: ledger,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return domain.CaptureFindings{}, fmt.Errorf("iterate rows: %w", err)
+	}
+	return out, nil
+}
+
 // AcquirePassLock: when acquired, the caller MUST call release exactly once; otherwise release
 // is nil. The lock is session-level, so it pins one connection until released.
 func (r *ReconciliationRepository) AcquirePassLock(ctx context.Context) (release func(), acquired bool, err error) {
