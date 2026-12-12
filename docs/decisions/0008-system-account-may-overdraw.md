@@ -80,3 +80,14 @@ a normal wallet's very first transfer would otherwise slip through the same heur
   ADR-0015), credit the system account, and are covered by the same invariant.
 - The system account is also exempt from the daily cap (ADR-0011 amendment) and is checked, not excluded, by
   the reconciliation job's projection check, because it has a projection row like any wallet.
+
+### Amendment (2026-12-12, v2 phase 1 task 1): the exemption is now a per-account minimum
+
+- `account_balances_locked` gains `account_type` and `min_balance` (migration `0007_account_policies`). Wallets
+  and merchants have minimum `0`, card accounts `-limit`, and the system funding account has `NULL`, meaning no
+  floor. `checkAvailableBalance` reads the minimum under the same `FOR UPDATE` lock as the balance, so the
+  `systemAccountID` special case there is gone. The behaviour is unchanged: the system account still overdraws,
+  every wallet still cannot.
+- The daily cap keeps its exemption for the configured system account id (ADR-0011).
+- At startup the service calls `EnsureSystemAccount`, so a `SYSTEM_ACCOUNT_ID` override gets the floorless row
+  too. The match is still on the configured id and the stored `NULL`, never on "no lock row".

@@ -43,12 +43,18 @@ func (r *PostingRepository) Post(ctx context.Context, tx domain.LedgerTransactio
 		return err
 	}
 
-	lockedBalances, lockedSeqs, err := lockAccounts(ctx, dbtx, sortedAccountIDs(tx.Entries))
+	locked, err := lockAccounts(ctx, dbtx, sortedAccountIDs(tx.Entries))
 	if err != nil {
 		return err
 	}
 
-	if err := r.checkAvailableBalance(tx.Entries, lockedBalances); err != nil {
+	for _, id := range sortedAccountIDs(tx.Entries) {
+		if locked[id].accountType == domain.AccountCard {
+			return domain.ErrCardAccountNotPostable{AccountID: id}
+		}
+	}
+
+	if err := checkAvailableBalance(tx.Entries, locked); err != nil {
 		return err
 	}
 
@@ -57,26 +63,29 @@ func (r *PostingRepository) Post(ctx context.Context, tx domain.LedgerTransactio
 		return err
 	}
 
-	// Safe only while the row locks are held: the counters cannot move before commit.
-	tx.Entries = assignEntrySeqs(tx.Entries, lockedSeqs)
-
-	if err := insertLedgerTransaction(ctx, dbtx, tx); err != nil {
-		return err
-	}
-
-	if err := insertLedgerEntries(ctx, dbtx, tx.Entries); err != nil {
-		return err
-	}
-
-	if err := applyBalanceDeltas(ctx, dbtx, tx.Entries); err != nil {
-		return err
-	}
-
-	if err := insertOutboxRow(ctx, dbtx, tx); err != nil {
+	if err := writePosting(ctx, dbtx, tx, locked); err != nil {
 		return err
 	}
 
 	return dbtx.Commit(ctx)
+}
+
+// writePosting stores a transaction whose accounts the caller has locked and checked: entry
+// seqs, header, entries, balances, outbox. Safe only while the row locks are held, because the
+// counters cannot move before commit.
+func writePosting(ctx context.Context, tx pgx.Tx, t domain.LedgerTransaction, locked map[uuid.UUID]lockedAccount) error {
+	t.Entries = assignEntrySeqs(t.Entries, locked)
+
+	if err := insertLedgerTransaction(ctx, tx, t); err != nil {
+		return err
+	}
+	if err := insertLedgerEntries(ctx, tx, t.Entries); err != nil {
+		return err
+	}
+	if err := applyBalanceDeltas(ctx, tx, t.Entries); err != nil {
+		return err
+	}
+	return insertOutboxRow(ctx, tx, t)
 }
 
 // GetTransactionByID retrieves a transaction and its entries. Returns ErrNotFound when absent.
@@ -173,7 +182,10 @@ func allAccountIDs(entries []domain.LedgerEntry) []uuid.UUID {
 // sortedAccountIDs sorts debit and credit accounts alike, so every posting locks in the same
 // order and overlapping postings cannot deadlock.
 func sortedAccountIDs(entries []domain.LedgerEntry) []uuid.UUID {
-	ids := allAccountIDs(entries)
+	return sortedUUIDs(allAccountIDs(entries))
+}
+
+func sortedUUIDs(ids []uuid.UUID) []uuid.UUID {
 	sort.Slice(ids, func(i, j int) bool {
 		return ids[i].String() < ids[j].String()
 	})
@@ -200,40 +212,11 @@ func upsertAccountLocks(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) error {
 	return br.Close()
 }
 
-// lockAccounts returns each account's cached balance and its last handed-out entry seq.
-func lockAccounts(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (balances map[uuid.UUID]decimal.Decimal, entrySeqs map[uuid.UUID]int64, err error) {
-	balances = make(map[uuid.UUID]decimal.Decimal, len(ids))
-	entrySeqs = make(map[uuid.UUID]int64, len(ids))
-	for _, id := range ids {
-		var (
-			balStr string
-			seq    int64
-		)
-		err := tx.QueryRow(ctx,
-			`SELECT balance::text, entry_seq
-			   FROM ledger_db.account_balances_locked
-			  WHERE account_id = $1
-			    FOR UPDATE`,
-			id,
-		).Scan(&balStr, &seq)
-		if err != nil {
-			return nil, nil, fmt.Errorf("lock account %s: %w", id, err)
-		}
-		d, err := decimal.NewFromString(balStr)
-		if err != nil {
-			return nil, nil, fmt.Errorf("parse locked balance for %s: %w", id, err)
-		}
-		balances[id] = d
-		entrySeqs[id] = seq
-	}
-	return balances, entrySeqs, nil
-}
-
 // assignEntrySeqs returns a copy so the caller's entries are not mutated.
-func assignEntrySeqs(entries []domain.LedgerEntry, lockedSeqs map[uuid.UUID]int64) []domain.LedgerEntry {
-	next := make(map[uuid.UUID]int64, len(lockedSeqs))
-	for id, seq := range lockedSeqs {
-		next[id] = seq
+func assignEntrySeqs(entries []domain.LedgerEntry, locked map[uuid.UUID]lockedAccount) []domain.LedgerEntry {
+	next := make(map[uuid.UUID]int64, len(locked))
+	for id, a := range locked {
+		next[id] = a.entrySeq
 	}
 	out := make([]domain.LedgerEntry, len(entries))
 	for i, e := range entries {
@@ -244,10 +227,10 @@ func assignEntrySeqs(entries []domain.LedgerEntry, lockedSeqs map[uuid.UUID]int6
 	return out
 }
 
-// checkAvailableBalance exempts only the configured system funding account, which mirrors all
-// money in circulation and must go negative (ADR-0008). Never exempt "account has no lock row":
-// every account gets one at 0 on first touch.
-func (r *PostingRepository) checkAvailableBalance(entries []domain.LedgerEntry, balances map[uuid.UUID]decimal.Decimal) error {
+// checkAvailableBalance applies each account's own floor, read under its row lock. A nil floor
+// (the system funding account, ADR-0008) never blocks a debit. Never infer a floor from "account
+// has no lock row": every account gets one at 0 on first touch.
+func checkAvailableBalance(entries []domain.LedgerEntry, locked map[uuid.UUID]lockedAccount) error {
 	totalDebit := make(map[uuid.UUID]decimal.Decimal)
 	for _, e := range entries {
 		if e.EntryType == domain.Debit {
@@ -255,10 +238,7 @@ func (r *PostingRepository) checkAvailableBalance(entries []domain.LedgerEntry, 
 		}
 	}
 	for accountID, debitAmt := range totalDebit {
-		if accountID == r.systemAccountID {
-			continue
-		}
-		if balances[accountID].LessThan(debitAmt) {
+		if !locked[accountID].account(accountID).CanDebit(debitAmt) {
 			return domain.ErrInsufficientFunds{AccountID: accountID}
 		}
 	}
@@ -276,21 +256,9 @@ func checkDailyTransferCap(ctx context.Context, tx pgx.Tx, entries []domain.Ledg
 		}
 	}
 	for accountID, amount := range debitTotals {
-		var sumStr string
-		err := tx.QueryRow(ctx,
-			`SELECT COALESCE(SUM(amount),0)::text
-			   FROM ledger_db.ledger_entries
-			  WHERE account_id = $1
-			    AND entry_type = 'DEBIT'
-			    AND created_at >= date_trunc('day', now())`,
-			accountID,
-		).Scan(&sumStr)
+		todaysDebits, err := todaysDebitTotal(ctx, tx, accountID)
 		if err != nil {
-			return fmt.Errorf("sum today's debits for %s: %w", accountID, err)
-		}
-		todaysDebits, err := decimal.NewFromString(sumStr)
-		if err != nil {
-			return fmt.Errorf("parse today's debits for %s: %w", accountID, err)
+			return err
 		}
 		attempted := todaysDebits.Add(amount)
 		if attempted.GreaterThan(dailyCap) {
@@ -298,6 +266,26 @@ func checkDailyTransferCap(ctx context.Context, tx pgx.Tx, entries []domain.Ledg
 		}
 	}
 	return nil
+}
+
+func todaysDebitTotal(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) (decimal.Decimal, error) {
+	var sumStr string
+	err := tx.QueryRow(ctx,
+		`SELECT COALESCE(SUM(amount),0)::text
+		   FROM ledger_db.ledger_entries
+		  WHERE account_id = $1
+		    AND entry_type = 'DEBIT'
+		    AND created_at >= date_trunc('day', now())`,
+		accountID,
+	).Scan(&sumStr)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("sum today's debits for %s: %w", accountID, err)
+	}
+	d, err := decimal.NewFromString(sumStr)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("parse today's debits for %s: %w", accountID, err)
+	}
+	return d, nil
 }
 
 func insertLedgerTransaction(ctx context.Context, tx pgx.Tx, t domain.LedgerTransaction) error {

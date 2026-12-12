@@ -72,27 +72,25 @@ func TestNilIfEmpty(t *testing.T) {
 }
 
 func TestCheckAvailableBalance_Sufficient(t *testing.T) {
-	r := &PostingRepository{}
 	account := uuid.New()
 	entries := []domain.LedgerEntry{
 		{AccountID: account, EntryType: domain.Debit, Amount: mustMoney(t, "50.00")},
 	}
-	balances := map[uuid.UUID]decimal.Decimal{account: decimal.NewFromInt(100)}
+	balances := map[uuid.UUID]lockedAccount{account: walletWith(100)}
 
-	if err := r.checkAvailableBalance(entries, balances); err != nil {
+	if err := checkAvailableBalance(entries, balances); err != nil {
 		t.Errorf("checkAvailableBalance() = %v, want nil", err)
 	}
 }
 
 func TestCheckAvailableBalance_Insufficient(t *testing.T) {
-	r := &PostingRepository{}
 	account := uuid.New()
 	entries := []domain.LedgerEntry{
 		{AccountID: account, EntryType: domain.Debit, Amount: mustMoney(t, "150.00")},
 	}
-	balances := map[uuid.UUID]decimal.Decimal{account: decimal.NewFromInt(100)}
+	balances := map[uuid.UUID]lockedAccount{account: walletWith(100)}
 
-	err := r.checkAvailableBalance(entries, balances)
+	err := checkAvailableBalance(entries, balances)
 	var insufficient domain.ErrInsufficientFunds
 	if !errors.As(err, &insufficient) {
 		t.Fatalf("checkAvailableBalance() = %v, want ErrInsufficientFunds", err)
@@ -104,15 +102,14 @@ func TestCheckAvailableBalance_Insufficient(t *testing.T) {
 
 // Two individually affordable debits on one account must be summed before the check.
 func TestCheckAvailableBalance_SumsMultipleDebitsAgainstSameAccount(t *testing.T) {
-	r := &PostingRepository{}
 	account := uuid.New()
 	entries := []domain.LedgerEntry{
 		{AccountID: account, EntryType: domain.Debit, Amount: mustMoney(t, "60.00")},
 		{AccountID: account, EntryType: domain.Debit, Amount: mustMoney(t, "60.00")},
 	}
-	balances := map[uuid.UUID]decimal.Decimal{account: decimal.NewFromInt(100)}
+	balances := map[uuid.UUID]lockedAccount{account: walletWith(100)}
 
-	err := r.checkAvailableBalance(entries, balances)
+	err := checkAvailableBalance(entries, balances)
 	var insufficient domain.ErrInsufficientFunds
 	if !errors.As(err, &insufficient) {
 		t.Fatalf("checkAvailableBalance() = %v, want ErrInsufficientFunds (60+60 > 100)", err)
@@ -120,12 +117,39 @@ func TestCheckAvailableBalance_SumsMultipleDebitsAgainstSameAccount(t *testing.T
 }
 
 func TestCheckAvailableBalance_CreditOnlyNeverChecked(t *testing.T) {
-	r := &PostingRepository{}
 	account := uuid.New()
 	entries := []domain.LedgerEntry{
 		{AccountID: account, EntryType: domain.Credit, Amount: mustMoney(t, "1000000.00")},
 	}
-	if err := r.checkAvailableBalance(entries, map[uuid.UUID]decimal.Decimal{}); err != nil {
+	if err := checkAvailableBalance(entries, map[uuid.UUID]lockedAccount{account: walletWith(0)}); err != nil {
 		t.Errorf("checkAvailableBalance() = %v, want nil for credit-only entries", err)
+	}
+}
+
+func walletWith(balance int64) lockedAccount {
+	zero := decimal.Zero
+	return lockedAccount{accountType: domain.AccountWallet, balance: decimal.NewFromInt(balance), minBalance: &zero}
+}
+
+// A card may go below zero, down to its negative limit and no further; a nil floor never blocks.
+func TestCheckAvailableBalance_UsesTheAccountsOwnFloor(t *testing.T) {
+	card, system := uuid.New(), uuid.New()
+	floor := decimal.NewFromInt(-100)
+	locked := map[uuid.UUID]lockedAccount{
+		card:   {accountType: domain.AccountCard, minBalance: &floor},
+		system: {accountType: domain.AccountSystem},
+	}
+	debit := func(id uuid.UUID, amount string) []domain.LedgerEntry {
+		return []domain.LedgerEntry{{AccountID: id, EntryType: domain.Debit, Amount: mustMoney(t, amount)}}
+	}
+
+	if err := checkAvailableBalance(debit(card, "100.00"), locked); err != nil {
+		t.Errorf("debit to exactly the floor = %v, want nil", err)
+	}
+	if err := checkAvailableBalance(debit(card, "100.01"), locked); err == nil {
+		t.Error("debit below the floor = nil, want ErrInsufficientFunds")
+	}
+	if err := checkAvailableBalance(debit(system, "999999.00"), locked); err != nil {
+		t.Errorf("debit on floorless account = %v, want nil", err)
 	}
 }

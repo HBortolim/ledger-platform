@@ -5,14 +5,12 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/shopspring/decimal"
 
 	"github.com/HBortolim/ledger-platform/services/ledger-service/internal/domain"
 )
 
 func TestCheckAvailableBalance_SystemAccountExemptFromOverdraftCheck(t *testing.T) {
 	systemAccountID := uuid.New()
-	r := &PostingRepository{systemAccountID: systemAccountID}
 
 	amount, err := domain.NewMoney("500.00")
 	if err != nil {
@@ -21,17 +19,15 @@ func TestCheckAvailableBalance_SystemAccountExemptFromOverdraftCheck(t *testing.
 	entries := []domain.LedgerEntry{
 		{AccountID: systemAccountID, EntryType: domain.Debit, Amount: amount},
 	}
-	balances := map[uuid.UUID]decimal.Decimal{systemAccountID: decimal.Zero}
+	balances := map[uuid.UUID]lockedAccount{systemAccountID: {accountType: domain.AccountSystem}}
 
-	if err := r.checkAvailableBalance(entries, balances); err != nil {
+	if err := checkAvailableBalance(entries, balances); err != nil {
 		t.Errorf("checkAvailableBalance() = error %v, want nil (system account must be exempt)", err)
 	}
 }
 
 func TestCheckAvailableBalance_NormalAccountStillRejectsOverdraft(t *testing.T) {
-	systemAccountID := uuid.New()
 	normalAccountID := uuid.New()
-	r := &PostingRepository{systemAccountID: systemAccountID}
 
 	amount, err := domain.NewMoney("500.00")
 	if err != nil {
@@ -40,9 +36,9 @@ func TestCheckAvailableBalance_NormalAccountStillRejectsOverdraft(t *testing.T) 
 	entries := []domain.LedgerEntry{
 		{AccountID: normalAccountID, EntryType: domain.Debit, Amount: amount},
 	}
-	balances := map[uuid.UUID]decimal.Decimal{normalAccountID: decimal.Zero}
+	balances := map[uuid.UUID]lockedAccount{normalAccountID: walletWith(0)}
 
-	err = r.checkAvailableBalance(entries, balances)
+	err = checkAvailableBalance(entries, balances)
 	var insufficient domain.ErrInsufficientFunds
 	if !errors.As(err, &insufficient) {
 		t.Fatalf("checkAvailableBalance() = %v, want ErrInsufficientFunds", err)

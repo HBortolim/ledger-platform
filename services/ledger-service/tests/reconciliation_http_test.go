@@ -38,7 +38,8 @@ func TestReconciliationHTTP(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	posting := handler.NewPostingHandler(service.NewPostingService(repository.NewPostingRepository(f.app, testDailyCap, systemFundingAccountID)))
-	handler.RegisterRoutes(router, f.app, posting, handler.NewReconciliationHandler(svc))
+	handler.RegisterRoutes(router, f.app, posting, handler.NewReconciliationHandler(svc),
+		handler.NewCardHandler(service.NewCardService(repository.NewPostingRepository(f.app, testDailyCap, systemFundingAccountID))))
 
 	run := func(t *testing.T) (int, reconBody) {
 		t.Helper()

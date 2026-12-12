@@ -76,8 +76,13 @@ func main() {
 	}()
 
 	postingRepo := repository.NewPostingRepository(pool, cfg.DailyTransferCap, cfg.SystemAccountID)
+	if err := postingRepo.EnsureSystemAccount(ctx); err != nil {
+		slog.Error("cannot ensure system account", slog.Any("error", err))
+		os.Exit(1)
+	}
 	postingSvc := service.NewPostingService(postingRepo)
 	postingHandler := handler.NewPostingHandler(postingSvc)
+	cardHandler := handler.NewCardHandler(service.NewCardService(postingRepo, service.WithHoldTTL(cfg.HoldTTL)))
 
 	reconRepo := repository.NewReconciliationRepository(pool)
 	reconSvc := service.NewReconciliationService(reconRepo, service.ReconciliationOptions{
@@ -91,7 +96,7 @@ func main() {
 	router := gin.New()
 	router.Use(gin.Recovery())
 
-	handler.RegisterRoutes(router, pool, postingHandler, reconHandler)
+	handler.RegisterRoutes(router, pool, postingHandler, reconHandler, cardHandler)
 
 	srv := &http.Server{
 		Addr:    cfg.AppPort,

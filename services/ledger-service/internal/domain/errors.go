@@ -54,3 +54,35 @@ func (e ErrInvalidAmount) Error() string {
 type ErrReconciliationInProgress struct{}
 
 func (ErrReconciliationInProgress) Error() string { return "a reconciliation pass is already running" }
+
+var (
+	ErrAccountNotFound = errors.New("account not found")
+	// ErrAccountConflict: the id exists with another type or minimum balance.
+	ErrAccountConflict = errors.New("account already exists with a different type or limit")
+)
+
+// ErrCardAccountNotPostable: card accounts move only through holds, captures and refunds.
+type ErrCardAccountNotPostable struct {
+	AccountID uuid.UUID
+}
+
+func (e ErrCardAccountNotPostable) Error() string {
+	return fmt.Sprintf("account %s is a card account and cannot be used in a posting", e.AccountID)
+}
+
+var (
+	ErrHoldNotFound = errors.New("hold not found")
+	// ErrHoldConflict: the hold id (or a later capture's transaction id) was used before with
+	// different details. Never a silent success.
+	ErrHoldConflict  = errors.New("hold id already used with different details")
+	ErrHoldNotActive = errors.New("hold is not active")
+)
+
+// ErrInsufficientCredit: the card's available credit (balance - minimum - active holds) is below the amount.
+type ErrInsufficientCredit struct {
+	AccountID uuid.UUID
+}
+
+func (e ErrInsufficientCredit) Error() string {
+	return fmt.Sprintf("insufficient credit on card account %s", e.AccountID)
+}
