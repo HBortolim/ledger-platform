@@ -5,7 +5,7 @@ services:
       - "16686:16686"
 
   prometheus:
-    image: prom/prometheus:v2.52.0
+    image: prom/prometheus:v3.16.0
     volumes:
       - ./infrastructure/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infrastructure/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
