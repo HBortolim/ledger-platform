@@ -1,7 +1,6 @@
-package com.ledger.wallet.api.filter;
+package com.ledger.wallet.infrastructure.security;
 
 import com.ledger.wallet.domain.model.AuthenticatedUser;
-import com.ledger.wallet.infrastructure.security.JwtTokenParser;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

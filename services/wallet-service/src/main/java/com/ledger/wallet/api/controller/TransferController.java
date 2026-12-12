@@ -29,7 +29,7 @@ public class TransferController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateTransferRequest request,
             @AuthenticationPrincipal AuthenticatedUser principal) {
-        TransferOutcome outcome = createTransferUseCase.execute(request, idempotencyKey, principal);
+        TransferOutcome outcome = createTransferUseCase.execute(request.toCommand(), idempotencyKey, principal);
         return ResponseEntity.status(outcome.httpStatus())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(outcome.body());

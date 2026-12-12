@@ -181,7 +181,7 @@ class TransferControllerIT extends BaseIntegrationTest {
 
         CreateTransferRequest req = new CreateTransferRequest(
                 UUID.fromString(source), UUID.fromString(destination), new BigDecimal("100.00"), null);
-        String fingerprint = RequestFingerprint.of(req);
+        String fingerprint = RequestFingerprint.of(req.toCommand());
         // Older than the janitor's 60 s timeout; begin() never treats PENDING as stale by itself.
         Instant longAgo = Instant.now().minus(2, ChronoUnit.HOURS);
         idempotencyRepository.insertPending(new IdempotencyRecord(
@@ -223,7 +223,7 @@ class TransferControllerIT extends BaseIntegrationTest {
 
         CreateTransferRequest req = new CreateTransferRequest(
                 UUID.fromString(source), UUID.fromString(destination), new BigDecimal("100.00"), null);
-        String fingerprint = RequestFingerprint.of(req);
+        String fingerprint = RequestFingerprint.of(req.toCommand());
         Instant now = Instant.now();
         idempotencyRepository.insertPending(new IdempotencyRecord(
                 key, userId, fingerprint, IdempotencyStatus.PENDING, null, null, now, now.plus(24, ChronoUnit.HOURS)));

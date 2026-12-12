@@ -1,6 +1,5 @@
 package com.ledger.wallet.application.usecase;
 
-import com.ledger.wallet.api.dto.GetWalletResponse;
 import com.ledger.wallet.domain.model.AuthenticatedUser;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,13 +20,11 @@ public class GetWalletUseCase {
     }
 
     @Transactional(readOnly = true)
-    public Optional<GetWalletResponse> execute(UUID walletId, AuthenticatedUser principal) {
+    public Optional<WalletView> execute(UUID walletId, AuthenticatedUser principal) {
 
         final var walletOpt = repository.getById(walletId, principal.userId());
         if (walletOpt.isEmpty()) return Optional.empty();
 
-        final var wallet = walletOpt.get();
-        return Optional.of(new GetWalletResponse(
-                wallet.id(), wallet.currency(), wallet.status().name(), wallet.createdAt()));
+        return Optional.of(WalletView.of(walletOpt.get()));
     }
 }

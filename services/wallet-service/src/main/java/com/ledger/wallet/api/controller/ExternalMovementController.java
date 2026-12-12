@@ -29,7 +29,7 @@ public class ExternalMovementController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateDepositRequest request,
             @AuthenticationPrincipal AuthenticatedUser principal) {
-        TransferOutcome outcome = externalMovementUseCase.deposit(request, idempotencyKey, principal);
+        TransferOutcome outcome = externalMovementUseCase.deposit(request.toCommand(), idempotencyKey, principal);
         return ResponseEntity.status(outcome.httpStatus())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(outcome.body());
@@ -40,7 +40,7 @@ public class ExternalMovementController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateWithdrawalRequest request,
             @AuthenticationPrincipal AuthenticatedUser principal) {
-        TransferOutcome outcome = externalMovementUseCase.withdraw(request, idempotencyKey, principal);
+        TransferOutcome outcome = externalMovementUseCase.withdraw(request.toCommand(), idempotencyKey, principal);
         return ResponseEntity.status(outcome.httpStatus())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(outcome.body());

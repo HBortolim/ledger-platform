@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.ledger.wallet.api.dto.BalanceResponse;
 import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
 import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.Balance;
@@ -71,7 +70,7 @@ class GetBalanceUseCaseTest {
         when(balanceRepository.getByWalletId(walletId))
                 .thenReturn(new Balance(new BigDecimal("150.00"), lastAppliedAt, lastAppliedAt, lastAppliedAt));
 
-        BalanceResponse response = useCase.execute(walletId, principal);
+        WalletBalance response = useCase.execute(walletId, principal);
 
         assertThat(response.walletId()).isEqualTo(walletId);
         assertThat(response.balance()).isEqualByComparingTo("150.00");
@@ -89,7 +88,7 @@ class GetBalanceUseCaseTest {
         when(balanceRepository.getByWalletId(walletId))
                 .thenReturn(new Balance(new BigDecimal("150.00"), lastAppliedAt, latestEntryAt, dbNow));
 
-        BalanceResponse response = useCase.execute(walletId, principal);
+        WalletBalance response = useCase.execute(walletId, principal);
 
         assertThat(response.asOf()).isEqualTo(lastAppliedAt);
         assertThat(response.stale()).isTrue();
@@ -104,7 +103,7 @@ class GetBalanceUseCaseTest {
         when(balanceRepository.getByWalletId(walletId))
                 .thenReturn(new Balance(new BigDecimal("150.00"), lastAppliedAt, latestEntryAt, dbNow));
 
-        BalanceResponse response = useCase.execute(walletId, principal);
+        WalletBalance response = useCase.execute(walletId, principal);
 
         assertThat(response.stale()).isFalse();
     }
@@ -117,7 +116,7 @@ class GetBalanceUseCaseTest {
         Instant dbNow = walletCreatedAt.plusSeconds(30);
         when(balanceRepository.getByWalletId(walletId)).thenReturn(new Balance(null, null, null, dbNow));
 
-        BalanceResponse response = useCase.execute(walletId, principal);
+        WalletBalance response = useCase.execute(walletId, principal);
 
         assertThat(response.balance()).isEqualByComparingTo("0.00");
         assertThat(response.asOf()).isEqualTo(walletCreatedAt);
@@ -131,7 +130,7 @@ class GetBalanceUseCaseTest {
         Instant dbNow = latestEntryAt.plusSeconds(6);
         when(balanceRepository.getByWalletId(walletId)).thenReturn(new Balance(null, null, latestEntryAt, dbNow));
 
-        BalanceResponse response = useCase.execute(walletId, principal);
+        WalletBalance response = useCase.execute(walletId, principal);
 
         assertThat(response.balance()).isEqualByComparingTo("0.00");
         assertThat(response.asOf()).isEqualTo(walletCreatedAt);
@@ -145,7 +144,7 @@ class GetBalanceUseCaseTest {
         Instant dbNow = latestEntryAt.plusSeconds(2);
         when(balanceRepository.getByWalletId(walletId)).thenReturn(new Balance(null, null, latestEntryAt, dbNow));
 
-        BalanceResponse response = useCase.execute(walletId, principal);
+        WalletBalance response = useCase.execute(walletId, principal);
 
         assertThat(response.stale()).isFalse();
     }

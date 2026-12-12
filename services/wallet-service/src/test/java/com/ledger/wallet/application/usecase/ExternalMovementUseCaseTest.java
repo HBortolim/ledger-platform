@@ -9,8 +9,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.ledger.wallet.api.dto.CreateDepositRequest;
-import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
+import com.ledger.wallet.application.command.DepositCommand;
+import com.ledger.wallet.application.command.WithdrawalCommand;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
 import com.ledger.wallet.application.ledger.LedgerEntryInstruction;
 import com.ledger.wallet.application.ledger.LedgerEntryType;
@@ -22,7 +22,6 @@ import com.ledger.wallet.domain.exception.code.DomainErrorCode;
 import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.Wallet;
 import com.ledger.wallet.domain.model.WalletStatus;
-import com.ledger.wallet.infrastructure.ledger.LedgerServiceProperties;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -56,9 +55,7 @@ class ExternalMovementUseCaseTest {
     @BeforeEach
     void setUp() {
         systemAccountId = UUID.randomUUID();
-        LedgerServiceProperties properties =
-                new LedgerServiceProperties(new LedgerServiceProperties.Service("http://ledger"), systemAccountId);
-        useCase = new ExternalMovementUseCase(walletRepository, idempotencyService, ledgerGateway, properties);
+        useCase = new ExternalMovementUseCase(walletRepository, idempotencyService, ledgerGateway, systemAccountId);
         adminId = UUID.randomUUID();
         walletId = UUID.randomUUID();
         admin = new AuthenticatedUser(adminId, "admin");
@@ -74,12 +71,12 @@ class ExternalMovementUseCaseTest {
         return new Wallet(id, UUID.randomUUID(), "USD", status, now, now);
     }
 
-    private CreateDepositRequest depositRequest(String amount) {
-        return new CreateDepositRequest(walletId, new BigDecimal(amount), "test");
+    private DepositCommand depositRequest(String amount) {
+        return new DepositCommand(walletId, new BigDecimal(amount), "test");
     }
 
-    private CreateWithdrawalRequest withdrawalRequest(String amount) {
-        return new CreateWithdrawalRequest(walletId, new BigDecimal(amount), "test");
+    private WithdrawalCommand withdrawalRequest(String amount) {
+        return new WithdrawalCommand(walletId, new BigDecimal(amount), "test");
     }
 
     // ---- Entry pairs and direction (AC-6.1) ----

@@ -44,7 +44,8 @@ public class WalletController {
     @PostMapping
     public ResponseEntity<CreateWalletResponse> createWallet(
             @Valid @RequestBody CreateWalletRequest request, @AuthenticationPrincipal AuthenticatedUser principal) {
-        CreateWalletResponse response = createWalletUseCase.execute(request, principal);
+        CreateWalletResponse response =
+                CreateWalletResponse.from(createWalletUseCase.execute(request.currency(), principal));
         return ResponseEntity.status(201)
                 .header("Location", "/wallets/" + response.walletId())
                 .body(response);
@@ -55,34 +56,34 @@ public class WalletController {
             @PathVariable UUID id, @AuthenticationPrincipal AuthenticatedUser principal) {
         final var response = getWalletUseCase.execute(id, principal);
         return response.map(getWalletResponse ->
-                        ResponseEntity.status(HttpStatus.OK).body(getWalletResponse))
+                        ResponseEntity.status(HttpStatus.OK).body(GetWalletResponse.from(getWalletResponse)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{walletId}/balance")
     public ResponseEntity<BalanceResponse> getBalance(
             @PathVariable UUID walletId, @AuthenticationPrincipal AuthenticatedUser principal) {
-        return ResponseEntity.ok(getBalanceUseCase.execute(walletId, principal));
+        return ResponseEntity.ok(BalanceResponse.from(getBalanceUseCase.execute(walletId, principal)));
     }
 
     @PostMapping("/{walletId}/freeze")
     public ResponseEntity<GetWalletResponse> freeze(
             @PathVariable UUID walletId, @AuthenticationPrincipal AuthenticatedUser principal) {
         final var response = changeWalletStatusUseCase.freeze(walletId, principal);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+        return ResponseEntity.status(HttpStatus.OK).body(GetWalletResponse.from(response));
     }
 
     @PostMapping("/{walletId}/unfreeze")
     public ResponseEntity<GetWalletResponse> unfreeze(
             @PathVariable UUID walletId, @AuthenticationPrincipal AuthenticatedUser principal) {
         final var response = changeWalletStatusUseCase.unfreeze(walletId, principal);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+        return ResponseEntity.status(HttpStatus.OK).body(GetWalletResponse.from(response));
     }
 
     @PostMapping("/{walletId}/close")
     public ResponseEntity<GetWalletResponse> close(
             @PathVariable UUID walletId, @AuthenticationPrincipal AuthenticatedUser principal) {
         final var response = changeWalletStatusUseCase.close(walletId, principal);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+        return ResponseEntity.status(HttpStatus.OK).body(GetWalletResponse.from(response));
     }
 }

@@ -1,8 +1,6 @@
 package com.ledger.wallet.application.usecase;
 
-import com.ledger.wallet.api.dto.CreateTransferRequest;
-import com.ledger.wallet.api.dto.ErrorResponse;
-import com.ledger.wallet.api.dto.ValidationErrorResponse;
+import com.ledger.wallet.application.command.TransferCommand;
 import com.ledger.wallet.application.idempotency.IdempotencyKeys;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
 import com.ledger.wallet.application.idempotency.IdempotencyService;
@@ -49,7 +47,7 @@ public class CreateTransferUseCase {
         this.ledgerGateway = ledgerGateway;
     }
 
-    public TransferOutcome execute(CreateTransferRequest request, String idempotencyKey, AuthenticatedUser principal) {
+    public TransferOutcome execute(TransferCommand request, String idempotencyKey, AuthenticatedUser principal) {
         validate(request, principal);
 
         if (idempotencyKey == null) {
@@ -97,7 +95,7 @@ public class CreateTransferUseCase {
         throw new TransferInProgressException();
     }
 
-    private TransferOutcome postToLedger(UUID transactionId, CreateTransferRequest request) {
+    private TransferOutcome postToLedger(UUID transactionId, TransferCommand request) {
         List<LedgerEntryInstruction> entries = List.of(
                 new LedgerEntryInstruction(request.sourceWalletId(), LedgerEntryType.DEBIT, request.amount()),
                 new LedgerEntryInstruction(request.destinationWalletId(), LedgerEntryType.CREDIT, request.amount()));
@@ -112,7 +110,7 @@ public class CreateTransferUseCase {
         };
     }
 
-    private void validate(CreateTransferRequest request, AuthenticatedUser principal) {
+    private void validate(TransferCommand request, AuthenticatedUser principal) {
         if (request.sourceWalletId().equals(request.destinationWalletId())) {
             throw new DomainValidationException(List.of(
                     DomainError.of(DomainErrorCode.SELF_TRANSFER, "source and destination wallets must differ")));
@@ -154,8 +152,7 @@ public class CreateTransferUseCase {
     }
 
     private TransferOutcome rejectedOutcome(String code, String message) {
-        ValidationErrorResponse response = new ValidationErrorResponse(List.of(new ErrorResponse(code, message)));
-        return new TransferOutcome(422, writeJson(response));
+        return new TransferOutcome(422, RejectionBody.json(code, message));
     }
 
     private String writeJson(Object value) {

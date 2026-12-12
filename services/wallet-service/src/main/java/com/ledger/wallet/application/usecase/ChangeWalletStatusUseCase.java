@@ -1,6 +1,5 @@
 package com.ledger.wallet.application.usecase;
 
-import com.ledger.wallet.api.dto.GetWalletResponse;
 import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
 import com.ledger.wallet.domain.exception.WalletConflictException;
 import com.ledger.wallet.domain.exception.code.DomainErrorCode;
@@ -29,21 +28,21 @@ public class ChangeWalletStatusUseCase {
     }
 
     @Transactional
-    public GetWalletResponse freeze(UUID walletId, AuthenticatedUser principal) {
+    public WalletView freeze(UUID walletId, AuthenticatedUser principal) {
         return transition(walletId, principal, AuditAction.FREEZE);
     }
 
     @Transactional
-    public GetWalletResponse unfreeze(UUID walletId, AuthenticatedUser principal) {
+    public WalletView unfreeze(UUID walletId, AuthenticatedUser principal) {
         return transition(walletId, principal, AuditAction.UNFREEZE);
     }
 
     @Transactional
-    public GetWalletResponse close(UUID walletId, AuthenticatedUser principal) {
+    public WalletView close(UUID walletId, AuthenticatedUser principal) {
         return transition(walletId, principal, AuditAction.CLOSE);
     }
 
-    private GetWalletResponse transition(UUID walletId, AuthenticatedUser principal, AuditAction action) {
+    private WalletView transition(UUID walletId, AuthenticatedUser principal, AuditAction action) {
         Wallet wallet =
                 walletRepository.getById(walletId, principal.userId()).orElseThrow(WalletAccessDeniedException::new);
 
@@ -63,8 +62,7 @@ public class ChangeWalletStatusUseCase {
         return response(updated);
     }
 
-    private GetWalletResponse response(Wallet wallet) {
-        return new GetWalletResponse(
-                wallet.id(), wallet.currency(), wallet.status().name(), wallet.createdAt());
+    private WalletView response(Wallet wallet) {
+        return WalletView.of(wallet);
     }
 }

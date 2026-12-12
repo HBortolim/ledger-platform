@@ -14,7 +14,7 @@ import static org.mockito.Mockito.when;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.ledger.wallet.api.dto.CreateTransferRequest;
+import com.ledger.wallet.application.command.TransferCommand;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
 import com.ledger.wallet.application.ledger.LedgerGateway;
 import com.ledger.wallet.application.ledger.LedgerPosting;
@@ -76,15 +76,15 @@ class CreateTransferUseCaseTest {
         return new Wallet(id, ownerId, "USD", status, now, now);
     }
 
-    private CreateTransferRequest request(UUID source, UUID destination, String amount) {
-        return new CreateTransferRequest(source, destination, new BigDecimal(amount), "test");
+    private TransferCommand request(UUID source, UUID destination, String amount) {
+        return new TransferCommand(source, destination, new BigDecimal(amount), "test");
     }
 
     // ---- Validation chain ----
 
     @Test
     void selfTransfer_throwsDomainValidationException() {
-        CreateTransferRequest req = request(sourceId, sourceId, "10.00");
+        TransferCommand req = request(sourceId, sourceId, "10.00");
 
         assertThatExceptionOfType(DomainValidationException.class)
                 .isThrownBy(() -> useCase.execute(req, "key", principal))

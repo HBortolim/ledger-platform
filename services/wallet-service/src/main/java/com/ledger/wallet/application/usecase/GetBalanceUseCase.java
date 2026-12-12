@@ -1,6 +1,5 @@
 package com.ledger.wallet.application.usecase;
 
-import com.ledger.wallet.api.dto.BalanceResponse;
 import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
 import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.Balance;
@@ -30,7 +29,7 @@ public class GetBalanceUseCase {
     }
 
     @Transactional(readOnly = true)
-    public BalanceResponse execute(UUID walletId, AuthenticatedUser principal) {
+    public WalletBalance execute(UUID walletId, AuthenticatedUser principal) {
         Wallet wallet =
                 walletRepository.getById(walletId, principal.userId()).orElseThrow(WalletAccessDeniedException::new);
 
@@ -44,6 +43,6 @@ public class GetBalanceUseCase {
                 && row.latestEntryAt().isAfter(asOf)
                 && Duration.between(row.latestEntryAt(), row.dbNow()).compareTo(STALE_THRESHOLD) > 0;
 
-        return new BalanceResponse(walletId, balance, wallet.currency(), asOf, stale);
+        return new WalletBalance(walletId, balance, wallet.currency(), asOf, stale);
     }
 }
