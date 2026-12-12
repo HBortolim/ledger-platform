@@ -3,8 +3,8 @@ package com.ledger.wallet.application.usecase;
 import com.ledger.wallet.api.dto.CreateWalletRequest;
 import com.ledger.wallet.api.dto.CreateWalletResponse;
 import com.ledger.wallet.domain.exception.DomainValidationException;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.Wallet;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -25,18 +25,14 @@ public class CreateWalletUseCase {
     public CreateWalletResponse execute(CreateWalletRequest request, AuthenticatedUser principal) {
         LOGGER.debug("Create Wallet Request for user: {}", principal.userId());
 
-        Wallet wallet = Wallet.create(principal.userId(), request.currency())
-                .orElseThrow(DomainValidationException::new);
+        Wallet wallet =
+                Wallet.create(principal.userId(), request.currency()).orElseThrow(DomainValidationException::new);
 
         repository.save(wallet);
 
         LOGGER.info("Wallet created: {} for user: {}", wallet.id(), principal.userId());
 
         return new CreateWalletResponse(
-                wallet.id(),
-                wallet.currency(),
-                wallet.status().name(),
-                wallet.createdAt()
-        );
+                wallet.id(), wallet.currency(), wallet.status().name(), wallet.createdAt());
     }
 }

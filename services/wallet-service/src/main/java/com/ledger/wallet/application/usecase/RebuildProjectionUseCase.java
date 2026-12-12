@@ -1,30 +1,30 @@
 package com.ledger.wallet.application.usecase;
 
+import com.ledger.wallet.application.projection.ProjectionGateway;
+import com.ledger.wallet.application.projection.RebuildResult;
 import com.ledger.wallet.domain.model.AuditAction;
-import com.ledger.wallet.infrastructure.projection.ProjectionClient;
-import com.ledger.wallet.infrastructure.projection.dto.RebuildResult;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
+import java.util.Optional;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Optional;
-import java.util.UUID;
 
 @Service
 public class RebuildProjectionUseCase {
 
     private static final Logger logger = LoggerFactory.getLogger(RebuildProjectionUseCase.class);
 
-    private final ProjectionClient projectionClient;
+    private final ProjectionGateway projectionGateway;
     private final WalletRepository walletRepository;
     private final WalletAuditRepository walletAuditRepository;
 
-    public RebuildProjectionUseCase(ProjectionClient projectionClient,
-                                    WalletRepository walletRepository,
-                                    WalletAuditRepository walletAuditRepository) {
-        this.projectionClient = projectionClient;
+    public RebuildProjectionUseCase(
+            ProjectionGateway projectionGateway,
+            WalletRepository walletRepository,
+            WalletAuditRepository walletAuditRepository) {
+        this.projectionGateway = projectionGateway;
         this.walletRepository = walletRepository;
         this.walletAuditRepository = walletAuditRepository;
     }
@@ -37,7 +37,7 @@ public class RebuildProjectionUseCase {
             return Optional.empty();
         }
 
-        RebuildResult response = projectionClient.rebuild(walletId);
+        RebuildResult response = projectionGateway.rebuild(walletId);
 
         walletAuditRepository.recordAction(walletId, principal.userId(), AuditAction.PROJECTION_REBUILD);
 

@@ -1,14 +1,13 @@
 package com.ledger.wallet.application.usecase;
 
 import com.ledger.wallet.api.dto.GetWalletResponse;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
+import java.util.Optional;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Optional;
-import java.util.UUID;
 
 @Service
 public class GetWalletUseCase {
@@ -28,13 +27,7 @@ public class GetWalletUseCase {
         if (walletOpt.isEmpty()) return Optional.empty();
 
         final var wallet = walletOpt.get();
-        return Optional.of(
-                new GetWalletResponse(wallet.id(),
-                        wallet.currency(),
-                        wallet.status().name(),
-                        wallet.createdAt())
-        );
-
+        return Optional.of(new GetWalletResponse(
+                wallet.id(), wallet.currency(), wallet.status().name(), wallet.createdAt()));
     }
-
 }

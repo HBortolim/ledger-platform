@@ -5,13 +5,12 @@ import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
 import com.ledger.wallet.domain.exception.WalletConflictException;
 import com.ledger.wallet.domain.exception.code.DomainErrorCode;
 import com.ledger.wallet.domain.model.AuditAction;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.Wallet;
 import com.ledger.wallet.domain.model.WalletStatus;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.UUID;
 
 @Service
 public class ChangeWalletStatusUseCase {
@@ -20,7 +19,10 @@ public class ChangeWalletStatusUseCase {
     private final BalanceRepository balanceRepository;
     private final WalletAuditRepository auditRepository;
 
-    public ChangeWalletStatusUseCase(WalletRepository walletRepository, BalanceRepository balanceRepository,  WalletAuditRepository auditRepository) {
+    public ChangeWalletStatusUseCase(
+            WalletRepository walletRepository,
+            BalanceRepository balanceRepository,
+            WalletAuditRepository auditRepository) {
         this.walletRepository = walletRepository;
         this.balanceRepository = balanceRepository;
         this.auditRepository = auditRepository;
@@ -42,13 +44,13 @@ public class ChangeWalletStatusUseCase {
     }
 
     private GetWalletResponse transition(UUID walletId, AuthenticatedUser principal, AuditAction action) {
-        Wallet wallet = walletRepository.getById(walletId, principal.userId())
-                .orElseThrow(WalletAccessDeniedException::new);
+        Wallet wallet =
+                walletRepository.getById(walletId, principal.userId()).orElseThrow(WalletAccessDeniedException::new);
 
-        if (action == AuditAction.CLOSE && wallet.status() != WalletStatus.CLOSED
+        if (action == AuditAction.CLOSE
+                && wallet.status() != WalletStatus.CLOSED
                 && balanceRepository.getLedgerBalance(walletId).signum() != 0) {
-            throw new WalletConflictException(DomainErrorCode.NONZERO_BALANCE,
-                    "wallet balance must be zero to close");
+            throw new WalletConflictException(DomainErrorCode.NONZERO_BALANCE, "wallet balance must be zero to close");
         }
 
         Wallet updated = wallet.apply(action);
@@ -57,16 +59,12 @@ public class ChangeWalletStatusUseCase {
         }
 
         walletRepository.updateStatus(walletId, updated.status());
-        auditRepository.recordStatusChange(walletId, principal.userId(), action,
-                wallet.status(), updated.status());
+        auditRepository.recordStatusChange(walletId, principal.userId(), action, wallet.status(), updated.status());
         return response(updated);
     }
 
     private GetWalletResponse response(Wallet wallet) {
-        return new GetWalletResponse(wallet.id(),
-                wallet.currency(),
-                wallet.status().name(),
-                wallet.createdAt());
+        return new GetWalletResponse(
+                wallet.id(), wallet.currency(), wallet.status().name(), wallet.createdAt());
     }
-
 }

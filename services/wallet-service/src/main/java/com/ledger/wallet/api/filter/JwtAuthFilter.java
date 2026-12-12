@@ -1,6 +1,6 @@
 package com.ledger.wallet.api.filter;
 
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.infrastructure.security.JwtTokenParser;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -8,8 +8,11 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.List;
 import java.util.Set;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -33,6 +36,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         this.jwtTokenParser = jwtTokenParser;
     }
 
+    private static List<GrantedAuthority> authorities(AuthenticatedUser user) {
+        return user.role() != null
+                ? List.of(new SimpleGrantedAuthority("ROLE_" + user.role().toUpperCase()))
+                : List.of();
+    }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return PUBLIC_PATHS.contains(request.getRequestURI());
@@ -50,7 +59,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String token = authHeader.substring(BEARER_PREFIX.length());
         try {
             AuthenticatedUser user = jwtTokenParser.parse(token);
-            var auth = new UsernamePasswordAuthenticationToken(user, null, user.authorities());
+            var auth = new UsernamePasswordAuthenticationToken(user, null, authorities(user));
             auth.setDetails(DETAILS_SOURCE.buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(auth);
             chain.doFilter(request, response);

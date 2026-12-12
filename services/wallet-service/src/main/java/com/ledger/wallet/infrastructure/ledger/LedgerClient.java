@@ -1,7 +1,11 @@
 package com.ledger.wallet.infrastructure.ledger;
 
+import com.ledger.wallet.application.ledger.LedgerEntryInstruction;
+import com.ledger.wallet.application.ledger.LedgerGateway;
+import com.ledger.wallet.application.ledger.LedgerPosting;
+import com.ledger.wallet.application.ledger.PostPostingResult;
+import com.ledger.wallet.domain.exception.LedgerUnavailableException;
 import com.ledger.wallet.infrastructure.ledger.dto.LedgerErrorResponse;
-import com.ledger.wallet.infrastructure.ledger.dto.LedgerPosting;
 import com.ledger.wallet.infrastructure.ledger.dto.PostPostingEntryRequest;
 import com.ledger.wallet.infrastructure.ledger.dto.PostPostingRequest;
 import java.math.BigDecimal;
@@ -15,7 +19,7 @@ import org.springframework.web.client.RestClient;
 
 /** No retries here: retrying is the client's job, through idempotency keys. */
 @Component
-public class LedgerClient {
+public class LedgerClient implements LedgerGateway {
 
     private final RestClient restClient;
 
@@ -23,6 +27,7 @@ public class LedgerClient {
         this.restClient = ledgerRestClient;
     }
 
+    @Override
     public PostPostingResult postPosting(
             UUID transactionId, String type, String description, List<LedgerEntryInstruction> entries) {
         PostPostingRequest body = new PostPostingRequest(
@@ -55,6 +60,7 @@ public class LedgerClient {
         }
     }
 
+    @Override
     public Optional<LedgerPosting> getTransaction(UUID transactionId) {
         try {
             return restClient

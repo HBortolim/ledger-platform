@@ -1,4 +1,4 @@
-package com.ledger.wallet.infrastructure.projection;
+package com.ledger.wallet.domain.exception;
 
 public class ProjectionUnavailableException extends RuntimeException {
 

@@ -1,7 +1,5 @@
-package com.ledger.wallet.infrastructure.ledger;
+package com.ledger.wallet.application.ledger;
 
-import com.ledger.wallet.infrastructure.ledger.dto.LedgerPosting;
-import com.ledger.wallet.infrastructure.ledger.dto.LedgerPostingEntry;
 import java.time.Instant;
 import java.util.List;
 

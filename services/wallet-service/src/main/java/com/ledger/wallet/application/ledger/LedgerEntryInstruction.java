@@ -1,4 +1,4 @@
-package com.ledger.wallet.infrastructure.ledger;
+package com.ledger.wallet.application.ledger;
 
 import java.math.BigDecimal;
 import java.util.UUID;

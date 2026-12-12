@@ -7,10 +7,10 @@ import static org.mockito.Mockito.when;
 
 import com.ledger.wallet.api.dto.BalanceResponse;
 import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.Balance;
 import com.ledger.wallet.domain.model.Wallet;
 import com.ledger.wallet.domain.model.WalletStatus;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;

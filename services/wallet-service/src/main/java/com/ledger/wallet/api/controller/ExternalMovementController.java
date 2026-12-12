@@ -4,7 +4,7 @@ import com.ledger.wallet.api.dto.CreateDepositRequest;
 import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
 import com.ledger.wallet.application.usecase.ExternalMovementUseCase;
 import com.ledger.wallet.application.usecase.TransferOutcome;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;

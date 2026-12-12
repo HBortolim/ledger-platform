@@ -1,13 +1,15 @@
 package com.ledger.wallet.infrastructure.projection;
 
-import com.ledger.wallet.infrastructure.projection.dto.RebuildResult;
+import com.ledger.wallet.application.projection.ProjectionGateway;
+import com.ledger.wallet.application.projection.RebuildResult;
+import com.ledger.wallet.domain.exception.ProjectionUnavailableException;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 @Component
-public class ProjectionClient {
+public class ProjectionClient implements ProjectionGateway {
 
     private final RestClient restClient;
 
@@ -15,6 +17,7 @@ public class ProjectionClient {
         this.restClient = projectionRestClient;
     }
 
+    @Override
     public RebuildResult rebuild(UUID walletId) {
 
         try {

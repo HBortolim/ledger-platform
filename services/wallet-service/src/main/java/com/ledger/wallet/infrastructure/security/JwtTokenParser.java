@@ -1,13 +1,13 @@
 package com.ledger.wallet.infrastructure.security;
 
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
-import org.springframework.stereotype.Component;
-
 import java.security.interfaces.RSAPublicKey;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
 
 @Component
 public class JwtTokenParser {

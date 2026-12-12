@@ -7,19 +7,19 @@ import com.ledger.wallet.application.idempotency.IdempotencyKeys;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
 import com.ledger.wallet.application.idempotency.IdempotencyService;
 import com.ledger.wallet.application.idempotency.RequestFingerprint;
+import com.ledger.wallet.application.ledger.LedgerEntryInstruction;
+import com.ledger.wallet.application.ledger.LedgerEntryType;
+import com.ledger.wallet.application.ledger.LedgerGateway;
+import com.ledger.wallet.application.ledger.LedgerPosting;
+import com.ledger.wallet.application.ledger.PostPostingResult;
 import com.ledger.wallet.domain.exception.DomainValidationException;
+import com.ledger.wallet.domain.exception.LedgerUnavailableException;
 import com.ledger.wallet.domain.exception.TransferInProgressException;
 import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
 import com.ledger.wallet.domain.exception.code.DomainErrorCode;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.DomainError;
 import com.ledger.wallet.domain.model.Wallet;
-import com.ledger.wallet.infrastructure.ledger.LedgerClient;
-import com.ledger.wallet.infrastructure.ledger.LedgerEntryInstruction;
-import com.ledger.wallet.infrastructure.ledger.LedgerEntryType;
-import com.ledger.wallet.infrastructure.ledger.LedgerUnavailableException;
-import com.ledger.wallet.infrastructure.ledger.PostPostingResult;
-import com.ledger.wallet.infrastructure.ledger.dto.LedgerPosting;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,13 +40,13 @@ public class CreateTransferUseCase {
 
     private final WalletRepository walletRepository;
     private final IdempotencyService idempotencyService;
-    private final LedgerClient ledgerClient;
+    private final LedgerGateway ledgerGateway;
 
     public CreateTransferUseCase(
-            WalletRepository walletRepository, IdempotencyService idempotencyService, LedgerClient ledgerClient) {
+            WalletRepository walletRepository, IdempotencyService idempotencyService, LedgerGateway ledgerGateway) {
         this.walletRepository = walletRepository;
         this.idempotencyService = idempotencyService;
-        this.ledgerClient = ledgerClient;
+        this.ledgerGateway = ledgerGateway;
     }
 
     public TransferOutcome execute(CreateTransferRequest request, String idempotencyKey, AuthenticatedUser principal) {
@@ -86,7 +86,7 @@ public class CreateTransferUseCase {
     /** §9.2: the process that owned this key may have crashed after the ledger already committed. */
     private TransferOutcome recoverFromInProgress(UUID userId, String idempotencyKey) {
         UUID transactionId = IdempotencyKeys.transactionId(userId, idempotencyKey);
-        Optional<LedgerPosting> posting = ledgerClient.getTransaction(transactionId);
+        Optional<LedgerPosting> posting = ledgerGateway.getTransaction(transactionId);
 
         if (posting.isPresent()) {
             TransferOutcome outcome =
@@ -102,7 +102,7 @@ public class CreateTransferUseCase {
                 new LedgerEntryInstruction(request.sourceWalletId(), LedgerEntryType.DEBIT, request.amount()),
                 new LedgerEntryInstruction(request.destinationWalletId(), LedgerEntryType.CREDIT, request.amount()));
 
-        PostPostingResult result = ledgerClient.postPosting(transactionId, "TRANSFER", request.description(), entries);
+        PostPostingResult result = ledgerGateway.postPosting(transactionId, "TRANSFER", request.description(), entries);
 
         return switch (result) {
             case PostPostingResult.Posted(Instant postedAt, var ignored) -> successOutcome(transactionId, postedAt);

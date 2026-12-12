@@ -1,15 +1,15 @@
 package com.ledger.wallet.infrastructure.security;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.support.JwtTestHelper;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import java.security.KeyPairGenerator;
 import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 class JwtTokenParserTest {
 
