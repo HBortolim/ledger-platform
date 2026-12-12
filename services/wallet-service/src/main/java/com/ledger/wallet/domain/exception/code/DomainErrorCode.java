@@ -19,5 +19,8 @@ public final class DomainErrorCode {
     public static final String WALLET_CLOSED = "WALLET_CLOSED";
     public static final String NONZERO_BALANCE = "NONZERO_BALANCE";
 
+    // POST /auth/login
+    public static final String INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
+
     private DomainErrorCode() {}
 }

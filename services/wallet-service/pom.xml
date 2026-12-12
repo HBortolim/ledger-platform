@@ -19,6 +19,7 @@
     <properties>
         <java.version>26</java.version>
         <jjwt.version>0.13.0</jjwt.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
         <testcontainers.version>2.0.5</testcontainers.version>
         <wiremock.version>3.13.2</wiremock.version>
         <archunit.version>1.5.1</archunit.version>
@@ -53,6 +54,12 @@
         </dependency>
 
         <!-- JWT -->
+        <!-- Argon2PasswordEncoder in spring-security-crypto needs BouncyCastle's Argon2 implementation. -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
+        </dependency>
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
