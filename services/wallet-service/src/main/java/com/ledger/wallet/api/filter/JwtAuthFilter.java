@@ -23,7 +23,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     // Otherwise the sendError() forward is denied and replaces the original 401/403 with an empty 403.
     public static final Set<String> PUBLIC_PATHS =
-            Set.of("/health/live", "/health/ready", "/metrics", "/actuator/prometheus", "/error");
+            Set.of("/health/live", "/health/ready", "/metrics", "/actuator/prometheus", "/error", "/auth/login");
 
     private static final WebAuthenticationDetailsSource DETAILS_SOURCE = new WebAuthenticationDetailsSource();
 

@@ -6,6 +6,7 @@ import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
 import com.ledger.wallet.api.dto.ErrorResponse;
 import com.ledger.wallet.api.dto.ValidationErrorResponse;
 import com.ledger.wallet.domain.exception.DomainValidationException;
+import com.ledger.wallet.domain.exception.InvalidCredentialsException;
 import com.ledger.wallet.domain.exception.TransferInProgressException;
 import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
 import com.ledger.wallet.domain.exception.WalletConflictException;
@@ -48,6 +49,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(WalletAccessDeniedException.class)
     public ResponseEntity<Void> handleWalletAccessDenied(WalletAccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCredentials(InvalidCredentialsException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ErrorResponse(DomainErrorCode.INVALID_CREDENTIALS, "invalid email or password"));
     }
 
     @ExceptionHandler(TransferInProgressException.class)

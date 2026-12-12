@@ -62,3 +62,8 @@ projection:
 
 jwt:
   public-key-path: ${JWT_PUBLIC_KEY_PATH:keys/public.pem}
+  private-key-path: ${JWT_PRIVATE_KEY_PATH:keys/private.pem}
+
+auth:
+  # Password of the seeded demo users. Empty seeds nothing.
+  demo-password: ${DEMO_PASSWORD:}
