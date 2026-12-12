@@ -1,8 +1,8 @@
 package com.ledger.wallet.application.idempotency;
 
-import com.ledger.wallet.api.dto.CreateDepositRequest;
-import com.ledger.wallet.api.dto.CreateTransferRequest;
-import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
+import com.ledger.wallet.application.command.DepositCommand;
+import com.ledger.wallet.application.command.TransferCommand;
+import com.ledger.wallet.application.command.WithdrawalCommand;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -20,7 +20,7 @@ public final class RequestFingerprint {
 
     private RequestFingerprint() {}
 
-    public static String of(CreateTransferRequest request) {
+    public static String of(TransferCommand request) {
         Map<String, Object> canonical = new LinkedHashMap<>();
         canonical.put("sourceWalletId", request.sourceWalletId().toString());
         canonical.put("destinationWalletId", request.destinationWalletId().toString());
@@ -34,7 +34,7 @@ public final class RequestFingerprint {
         }
     }
 
-    public static String of(CreateDepositRequest request) {
+    public static String of(DepositCommand request) {
         Map<String, Object> canonical = new LinkedHashMap<>();
         canonical.put("amount", request.amount().toPlainString());
         canonical.put("destinationWalletId", request.destinationWalletId().toString());
@@ -48,7 +48,7 @@ public final class RequestFingerprint {
         }
     }
 
-    public static String of(CreateWithdrawalRequest request) {
+    public static String of(WithdrawalCommand request) {
         Map<String, Object> canonical = new LinkedHashMap<>();
         canonical.put("amount", request.amount().toPlainString());
         canonical.put("sourceWalletId", request.sourceWalletId().toString());

@@ -3,7 +3,7 @@ package com.ledger.wallet.api.controller;
 import com.ledger.wallet.api.dto.CreateTransferRequest;
 import com.ledger.wallet.application.usecase.CreateTransferUseCase;
 import com.ledger.wallet.application.usecase.TransferOutcome;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,9 +28,8 @@ public class TransferController {
     public ResponseEntity<String> createTransfer(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateTransferRequest request,
-            @AuthenticationPrincipal AuthenticatedUser principal
-    ) {
-        TransferOutcome outcome = createTransferUseCase.execute(request, idempotencyKey, principal);
+            @AuthenticationPrincipal AuthenticatedUser principal) {
+        TransferOutcome outcome = createTransferUseCase.execute(request.toCommand(), idempotencyKey, principal);
         return ResponseEntity.status(outcome.httpStatus())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(outcome.body());

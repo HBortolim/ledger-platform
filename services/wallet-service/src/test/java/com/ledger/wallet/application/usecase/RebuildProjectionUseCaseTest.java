@@ -8,13 +8,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ledger.wallet.application.projection.ProjectionGateway;
+import com.ledger.wallet.application.projection.RebuildResult;
+import com.ledger.wallet.domain.exception.ProjectionUnavailableException;
 import com.ledger.wallet.domain.model.AuditAction;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.Wallet;
 import com.ledger.wallet.domain.model.WalletStatus;
-import com.ledger.wallet.infrastructure.projection.ProjectionClient;
-import com.ledger.wallet.infrastructure.projection.ProjectionUnavailableException;
-import com.ledger.wallet.infrastructure.projection.dto.RebuildResult;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
@@ -29,7 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class RebuildProjectionUseCaseTest {
 
     @Mock
-    private ProjectionClient projectionClient;
+    private ProjectionGateway projectionGateway;
 
     @Mock
     private WalletRepository walletRepository;
@@ -45,7 +45,7 @@ class RebuildProjectionUseCaseTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new RebuildProjectionUseCase(projectionClient, walletRepository, walletAuditRepository);
+        useCase = new RebuildProjectionUseCase(projectionGateway, walletRepository, walletAuditRepository);
         walletId = UUID.randomUUID();
         // Different from the admin: the audit actor must be the admin, never the owner.
         ownerId = UUID.randomUUID();
@@ -62,7 +62,7 @@ class RebuildProjectionUseCaseTest {
     void execute_happyPath_returnsUpstreamResultAndWritesOneAuditRow() {
         when(walletRepository.getById(walletId)).thenReturn(Optional.of(wallet()));
         RebuildResult upstream = new RebuildResult(walletId, new BigDecimal("300.00"), 2, Instant.now());
-        when(projectionClient.rebuild(walletId)).thenReturn(upstream);
+        when(projectionGateway.rebuild(walletId)).thenReturn(upstream);
 
         Optional<RebuildResult> result = useCase.execute(walletId, adminPrincipal);
 
@@ -73,7 +73,7 @@ class RebuildProjectionUseCaseTest {
     @Test
     void execute_happyPath_auditsTheAdminNotTheOwner() {
         when(walletRepository.getById(walletId)).thenReturn(Optional.of(wallet()));
-        when(projectionClient.rebuild(walletId))
+        when(projectionGateway.rebuild(walletId))
                 .thenReturn(new RebuildResult(walletId, BigDecimal.ZERO, 0, Instant.now()));
 
         useCase.execute(walletId, adminPrincipal);
@@ -85,7 +85,7 @@ class RebuildProjectionUseCaseTest {
     @Test
     void execute_walletOwnedBySomeoneElse_stillRebuilds() {
         when(walletRepository.getById(walletId)).thenReturn(Optional.of(wallet()));
-        when(projectionClient.rebuild(walletId))
+        when(projectionGateway.rebuild(walletId))
                 .thenReturn(new RebuildResult(walletId, BigDecimal.ZERO, 0, Instant.now()));
 
         assertThat(useCase.execute(walletId, adminPrincipal)).isPresent();
@@ -99,13 +99,13 @@ class RebuildProjectionUseCaseTest {
         Optional<RebuildResult> result = useCase.execute(walletId, adminPrincipal);
 
         assertThat(result).isEmpty();
-        verifyNoInteractions(projectionClient, walletAuditRepository);
+        verifyNoInteractions(projectionGateway, walletAuditRepository);
     }
 
     @Test
     void execute_projectionUnavailable_propagatesAndWritesNoAuditRow() {
         when(walletRepository.getById(walletId)).thenReturn(Optional.of(wallet()));
-        when(projectionClient.rebuild(walletId))
+        when(projectionGateway.rebuild(walletId))
                 .thenThrow(new ProjectionUnavailableException("Error rebuilding wallet"));
 
         assertThatExceptionOfType(ProjectionUnavailableException.class)
@@ -118,7 +118,7 @@ class RebuildProjectionUseCaseTest {
     @Test
     void execute_auditInsertFails_propagates() {
         when(walletRepository.getById(walletId)).thenReturn(Optional.of(wallet()));
-        when(projectionClient.rebuild(walletId))
+        when(projectionGateway.rebuild(walletId))
                 .thenReturn(new RebuildResult(walletId, BigDecimal.ZERO, 0, Instant.now()));
         RuntimeException auditFailure = new RuntimeException("audit insert failed");
         org.mockito.Mockito.doThrow(auditFailure).when(walletAuditRepository).recordAction(any(), any(), any());

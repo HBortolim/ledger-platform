@@ -1,6 +1,6 @@
 package com.ledger.wallet.infrastructure.config;
 
-import com.ledger.wallet.api.filter.JwtAuthFilter;
+import com.ledger.wallet.infrastructure.security.JwtAuthFilter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyFactory;

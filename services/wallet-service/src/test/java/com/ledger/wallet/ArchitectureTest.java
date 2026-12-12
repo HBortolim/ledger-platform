@@ -6,7 +6,6 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
-import static com.tngtech.archunit.library.freeze.FreezingArchRule.freeze;
 
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -31,7 +30,7 @@ class ArchitectureTest {
     // --- Layers -------------------------------------------------------------------------------
 
     @ArchTest
-    static final ArchRule layers_respect_ports_and_adapters = freeze(layeredArchitecture()
+    static final ArchRule layers_respect_ports_and_adapters = layeredArchitecture()
             .consideringOnlyDependenciesInLayers()
             .layer("Domain")
             .definedBy(DOMAIN)
@@ -52,7 +51,7 @@ class ArchitectureTest {
             .whereLayer("Application")
             .mayOnlyBeAccessedByLayers("Api", "Infrastructure", "Config")
             .whereLayer("Domain")
-            .mayOnlyBeAccessedByLayers("Application", "Api", "Infrastructure", "Config"));
+            .mayOnlyBeAccessedByLayers("Application", "Api", "Infrastructure", "Config");
 
     @ArchTest
     static final ArchRule domain_is_framework_free = noClasses()
@@ -86,7 +85,7 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule top_level_packages_are_free_of_cycles =
-            freeze(slices().matching("com.ledger.wallet.(*)..").should().beFreeOfCycles());
+            slices().matching("com.ledger.wallet.(*)..").should().beFreeOfCycles();
 
     // --- Adapters -----------------------------------------------------------------------------
 

@@ -1,4 +1,4 @@
-package com.ledger.wallet.infrastructure.projection.dto;
+package com.ledger.wallet.application.projection;
 
 import java.math.BigDecimal;
 import java.time.Instant;

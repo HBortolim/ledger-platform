@@ -1,4 +1,4 @@
-package com.ledger.wallet.infrastructure.ledger.dto;
+package com.ledger.wallet.application.ledger;
 
 import java.time.Instant;
 import java.util.List;

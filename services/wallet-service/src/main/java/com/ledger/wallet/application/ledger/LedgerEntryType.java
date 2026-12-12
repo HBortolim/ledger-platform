@@ -1,4 +1,4 @@
-package com.ledger.wallet.infrastructure.ledger;
+package com.ledger.wallet.application.ledger;
 
 public enum LedgerEntryType {
     DEBIT,

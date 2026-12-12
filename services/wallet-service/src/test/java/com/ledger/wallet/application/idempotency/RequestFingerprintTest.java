@@ -2,9 +2,9 @@ package com.ledger.wallet.application.idempotency;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ledger.wallet.api.dto.CreateDepositRequest;
-import com.ledger.wallet.api.dto.CreateTransferRequest;
-import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
+import com.ledger.wallet.application.command.DepositCommand;
+import com.ledger.wallet.application.command.TransferCommand;
+import com.ledger.wallet.application.command.WithdrawalCommand;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -17,16 +17,16 @@ class RequestFingerprintTest {
         UUID source = UUID.randomUUID();
         UUID destination = UUID.randomUUID();
 
-        CreateTransferRequest a = new CreateTransferRequest(source, destination, new BigDecimal("100.00"), "rent");
-        CreateTransferRequest b = new CreateTransferRequest(source, destination, new BigDecimal("100.00"), "rent");
+        TransferCommand a = new TransferCommand(source, destination, new BigDecimal("100.00"), "rent");
+        TransferCommand b = new TransferCommand(source, destination, new BigDecimal("100.00"), "rent");
 
         assertThat(RequestFingerprint.of(a)).isEqualTo(RequestFingerprint.of(b));
     }
 
     @Test
     void fingerprint_isSha256Hex() {
-        CreateTransferRequest request =
-                new CreateTransferRequest(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("1.00"), null);
+        TransferCommand request =
+                new TransferCommand(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("1.00"), null);
 
         String fingerprint = RequestFingerprint.of(request);
 
@@ -38,18 +38,16 @@ class RequestFingerprintTest {
         UUID source = UUID.randomUUID();
         UUID destination = UUID.randomUUID();
 
-        CreateTransferRequest a = new CreateTransferRequest(source, destination, new BigDecimal("100.00"), null);
-        CreateTransferRequest b = new CreateTransferRequest(source, destination, new BigDecimal("999.00"), null);
+        TransferCommand a = new TransferCommand(source, destination, new BigDecimal("100.00"), null);
+        TransferCommand b = new TransferCommand(source, destination, new BigDecimal("999.00"), null);
 
         assertThat(RequestFingerprint.of(a)).isNotEqualTo(RequestFingerprint.of(b));
     }
 
     @Test
     void differentWallets_producesDifferentFingerprint() {
-        CreateTransferRequest a =
-                new CreateTransferRequest(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("100.00"), null);
-        CreateTransferRequest b =
-                new CreateTransferRequest(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("100.00"), null);
+        TransferCommand a = new TransferCommand(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("100.00"), null);
+        TransferCommand b = new TransferCommand(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("100.00"), null);
 
         assertThat(RequestFingerprint.of(a)).isNotEqualTo(RequestFingerprint.of(b));
     }
@@ -60,16 +58,16 @@ class RequestFingerprintTest {
         UUID source = UUID.randomUUID();
         UUID destination = UUID.randomUUID();
 
-        CreateTransferRequest a = new CreateTransferRequest(source, destination, new BigDecimal("100"), null);
-        CreateTransferRequest b = new CreateTransferRequest(source, destination, new BigDecimal("100.00"), null);
+        TransferCommand a = new TransferCommand(source, destination, new BigDecimal("100"), null);
+        TransferCommand b = new TransferCommand(source, destination, new BigDecimal("100.00"), null);
 
         assertThat(RequestFingerprint.of(a)).isNotEqualTo(RequestFingerprint.of(b));
     }
 
     @Test
     void nullDescription_doesNotThrow() {
-        CreateTransferRequest request =
-                new CreateTransferRequest(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("5.00"), null);
+        TransferCommand request =
+                new TransferCommand(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("5.00"), null);
 
         assertThat(RequestFingerprint.of(request)).isNotBlank();
     }
@@ -79,9 +77,8 @@ class RequestFingerprintTest {
         UUID source = UUID.randomUUID();
         UUID destination = UUID.randomUUID();
 
-        CreateTransferRequest a = new CreateTransferRequest(source, destination, new BigDecimal("100.00"), "rent");
-        CreateTransferRequest b =
-                new CreateTransferRequest(source, destination, new BigDecimal("100.00"), "rent (corrected memo)");
+        TransferCommand a = new TransferCommand(source, destination, new BigDecimal("100.00"), "rent");
+        TransferCommand b = new TransferCommand(source, destination, new BigDecimal("100.00"), "rent (corrected memo)");
 
         assertThat(RequestFingerprint.of(a)).isEqualTo(RequestFingerprint.of(b));
     }
@@ -102,8 +99,8 @@ class RequestFingerprintTest {
                 }
                 """, source, destination);
 
-        CreateTransferRequest a = mapper.readValue(compactReordered, CreateTransferRequest.class);
-        CreateTransferRequest b = mapper.readValue(whitespaced, CreateTransferRequest.class);
+        TransferCommand a = mapper.readValue(compactReordered, TransferCommand.class);
+        TransferCommand b = mapper.readValue(whitespaced, TransferCommand.class);
 
         assertThat(RequestFingerprint.of(a)).isEqualTo(RequestFingerprint.of(b));
     }
@@ -112,8 +109,8 @@ class RequestFingerprintTest {
     void sameLogicalDepositRequest_producesSameFingerprint() {
         UUID wallet = UUID.randomUUID();
 
-        CreateDepositRequest a = new CreateDepositRequest(wallet, new BigDecimal("100.00"), "rent");
-        CreateDepositRequest b = new CreateDepositRequest(wallet, new BigDecimal("100.00"), "rent (corrected)");
+        DepositCommand a = new DepositCommand(wallet, new BigDecimal("100.00"), "rent");
+        DepositCommand b = new DepositCommand(wallet, new BigDecimal("100.00"), "rent (corrected)");
 
         assertThat(RequestFingerprint.of(a)).isEqualTo(RequestFingerprint.of(b));
     }
@@ -122,8 +119,8 @@ class RequestFingerprintTest {
     void sameLogicalWithdrawalRequest_producesSameFingerprint() {
         UUID wallet = UUID.randomUUID();
 
-        CreateWithdrawalRequest a = new CreateWithdrawalRequest(wallet, new BigDecimal("100.00"), "rent");
-        CreateWithdrawalRequest b = new CreateWithdrawalRequest(wallet, new BigDecimal("100.00"), "rent (corrected)");
+        WithdrawalCommand a = new WithdrawalCommand(wallet, new BigDecimal("100.00"), "rent");
+        WithdrawalCommand b = new WithdrawalCommand(wallet, new BigDecimal("100.00"), "rent (corrected)");
 
         assertThat(RequestFingerprint.of(a)).isEqualTo(RequestFingerprint.of(b));
     }
@@ -132,8 +129,8 @@ class RequestFingerprintTest {
     void depositAndWithdrawal_sameWalletAndAmount_produceDifferentFingerprints() {
         UUID wallet = UUID.randomUUID();
 
-        CreateDepositRequest deposit = new CreateDepositRequest(wallet, new BigDecimal("100.00"), null);
-        CreateWithdrawalRequest withdrawal = new CreateWithdrawalRequest(wallet, new BigDecimal("100.00"), null);
+        DepositCommand deposit = new DepositCommand(wallet, new BigDecimal("100.00"), null);
+        WithdrawalCommand withdrawal = new WithdrawalCommand(wallet, new BigDecimal("100.00"), null);
 
         assertThat(RequestFingerprint.of(deposit)).isNotEqualTo(RequestFingerprint.of(withdrawal));
     }

@@ -9,14 +9,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.ledger.wallet.api.dto.GetWalletResponse;
 import com.ledger.wallet.domain.exception.WalletAccessDeniedException;
 import com.ledger.wallet.domain.exception.WalletConflictException;
 import com.ledger.wallet.domain.exception.code.DomainErrorCode;
 import com.ledger.wallet.domain.model.AuditAction;
+import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.Wallet;
 import com.ledger.wallet.domain.model.WalletStatus;
-import com.ledger.wallet.infrastructure.security.AuthenticatedUser;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
@@ -70,7 +69,7 @@ class ChangeWalletStatusUseCaseTest {
     void freeze_activeWallet_updatesStatusAndAuditsOnce() {
         givenWallet(WalletStatus.ACTIVE);
 
-        GetWalletResponse response = useCase.freeze(walletId, principal);
+        WalletView response = useCase.freeze(walletId, principal);
 
         assertThat(response.status()).isEqualTo("FROZEN");
         verify(walletRepository).updateStatus(walletId, WalletStatus.FROZEN);
@@ -94,7 +93,7 @@ class ChangeWalletStatusUseCaseTest {
     void freeze_alreadyFrozen_writesNothingAndReturns() {
         givenWallet(WalletStatus.FROZEN);
 
-        GetWalletResponse response = useCase.freeze(walletId, principal);
+        WalletView response = useCase.freeze(walletId, principal);
 
         assertThat(response.status()).isEqualTo("FROZEN");
         verify(walletRepository, never()).updateStatus(any(), any());
@@ -119,7 +118,7 @@ class ChangeWalletStatusUseCaseTest {
     void unfreeze_frozenWallet_updatesStatusAndAudits() {
         givenWallet(WalletStatus.FROZEN);
 
-        GetWalletResponse response = useCase.unfreeze(walletId, principal);
+        WalletView response = useCase.unfreeze(walletId, principal);
 
         assertThat(response.status()).isEqualTo("ACTIVE");
         verify(walletRepository).updateStatus(walletId, WalletStatus.ACTIVE);
@@ -152,7 +151,7 @@ class ChangeWalletStatusUseCaseTest {
         givenWallet(WalletStatus.ACTIVE);
         when(balanceRepository.getLedgerBalance(walletId)).thenReturn(new BigDecimal("0.00"));
 
-        GetWalletResponse response = useCase.close(walletId, principal);
+        WalletView response = useCase.close(walletId, principal);
 
         assertThat(response.status()).isEqualTo("CLOSED");
         verify(walletRepository).updateStatus(walletId, WalletStatus.CLOSED);

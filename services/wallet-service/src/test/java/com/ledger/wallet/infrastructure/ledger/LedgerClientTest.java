@@ -1,20 +1,23 @@
 package com.ledger.wallet.infrastructure.ledger;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.web.client.RestClient;
-
+import com.ledger.wallet.application.ledger.LedgerEntryInstruction;
+import com.ledger.wallet.application.ledger.LedgerEntryType;
+import com.ledger.wallet.application.ledger.PostPostingResult;
+import com.ledger.wallet.domain.exception.LedgerUnavailableException;
 import java.math.BigDecimal;
 import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
-
-import static com.github.tomakehurst.wiremock.client.WireMock.*;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
 
 class LedgerClientTest {
 
@@ -42,7 +45,9 @@ class LedgerClientTest {
     void postPosting_returns_Posted_on_201() {
         UUID txId = UUID.randomUUID();
         wireMock.stubFor(post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withStatus(201).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {
                                   "transactionId": "%s",
@@ -53,13 +58,21 @@ class LedgerClientTest {
                                     {"entryId":"33333333-3333-3333-3333-333333333333","accountId":"44444444-4444-4444-4444-444444444444","entryType":"CREDIT","amount":"100.00"}
                                   ]
                                 }
-                                """.formatted(txId)))
-        );
+                                """.formatted(txId))));
 
-        PostPostingResult result = client.postPosting(txId, "TRANSFER", "demo", List.of(
-                new LedgerEntryInstruction(UUID.fromString("22222222-2222-2222-2222-222222222222"), LedgerEntryType.DEBIT, new BigDecimal("100.00")),
-                new LedgerEntryInstruction(UUID.fromString("44444444-4444-4444-4444-444444444444"), LedgerEntryType.CREDIT, new BigDecimal("100.00"))
-        ));
+        PostPostingResult result = client.postPosting(
+                txId,
+                "TRANSFER",
+                "demo",
+                List.of(
+                        new LedgerEntryInstruction(
+                                UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                                LedgerEntryType.DEBIT,
+                                new BigDecimal("100.00")),
+                        new LedgerEntryInstruction(
+                                UUID.fromString("44444444-4444-4444-4444-444444444444"),
+                                LedgerEntryType.CREDIT,
+                                new BigDecimal("100.00"))));
 
         assertInstanceOf(PostPostingResult.Posted.class, result);
         PostPostingResult.Posted posted = (PostPostingResult.Posted) result;
@@ -71,7 +84,9 @@ class LedgerClientTest {
     void postPosting_returns_AlreadyPosted_on_409() {
         UUID txId = UUID.randomUUID();
         wireMock.stubFor(post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withStatus(409).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(409)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {
                                   "transactionId": "%s",
@@ -79,13 +94,16 @@ class LedgerClientTest {
                                   "postedAt": "2026-05-19T14:23:00.123Z",
                                   "entries": []
                                 }
-                                """.formatted(txId)))
-        );
+                                """.formatted(txId))));
 
-        PostPostingResult result = client.postPosting(txId, "TRANSFER", null, List.of(
-                new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("50.00")),
-                new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("50.00"))
-        ));
+        PostPostingResult result = client.postPosting(
+                txId,
+                "TRANSFER",
+                null,
+                List.of(
+                        new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("50.00")),
+                        new LedgerEntryInstruction(
+                                UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("50.00"))));
 
         assertInstanceOf(PostPostingResult.AlreadyPosted.class, result);
         PostPostingResult.AlreadyPosted already = (PostPostingResult.AlreadyPosted) result;
@@ -95,16 +113,21 @@ class LedgerClientTest {
     @Test
     void postPosting_returns_Rejected_on_422() {
         wireMock.stubFor(post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withStatus(422).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(422)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {"code": "INSUFFICIENT_FUNDS", "message": "account has insufficient funds"}
-                                """))
-        );
+                                """)));
 
-        PostPostingResult result = client.postPosting(UUID.randomUUID(), "TRANSFER", null, List.of(
-                new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("50.00")),
-                new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("50.00"))
-        ));
+        PostPostingResult result = client.postPosting(
+                UUID.randomUUID(),
+                "TRANSFER",
+                null,
+                List.of(
+                        new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("50.00")),
+                        new LedgerEntryInstruction(
+                                UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("50.00"))));
 
         assertInstanceOf(PostPostingResult.Rejected.class, result);
         PostPostingResult.Rejected rejected = (PostPostingResult.Rejected) result;
@@ -114,16 +137,21 @@ class LedgerClientTest {
     @Test
     void postPosting_serializes_amount_as_twoDecimalPlaceString_not_a_raw_number() {
         wireMock.stubFor(post(urlEqualTo("/ledger/postings"))
-                .willReturn(aResponse().withStatus(201).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {"transactionId":"%s","type":"TRANSFER","postedAt":"2026-05-19T14:23:00.123Z","entries":[]}
-                                """.formatted(UUID.randomUUID())))
-        );
+                                """.formatted(UUID.randomUUID()))));
 
-        client.postPosting(UUID.randomUUID(), "TRANSFER", null, List.of(
-                new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("100.00")),
-                new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("100.00"))
-        ));
+        client.postPosting(
+                UUID.randomUUID(),
+                "TRANSFER",
+                null,
+                List.of(
+                        new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("100.00")),
+                        new LedgerEntryInstruction(
+                                UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("100.00"))));
 
         wireMock.verify(postRequestedFor(urlEqualTo("/ledger/postings"))
                 .withRequestBody(matchingJsonPath("$.entries[0].amount", equalTo("100.00"))));
@@ -136,13 +164,20 @@ class LedgerClientTest {
             closedPort = socket.getLocalPort();
         } // closed immediately: nothing listens on this port now
 
-        LedgerClient unreachable = newClient("http://localhost:" + closedPort, Duration.ofSeconds(1), Duration.ofSeconds(1));
+        LedgerClient unreachable =
+                newClient("http://localhost:" + closedPort, Duration.ofSeconds(1), Duration.ofSeconds(1));
 
-        assertThrows(LedgerUnavailableException.class, () -> unreachable.postPosting(
-                UUID.randomUUID(), "TRANSFER", null, List.of(
-                        new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("1.00")),
-                        new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("1.00"))
-                )));
+        assertThrows(
+                LedgerUnavailableException.class,
+                () -> unreachable.postPosting(
+                        UUID.randomUUID(),
+                        "TRANSFER",
+                        null,
+                        List.of(
+                                new LedgerEntryInstruction(
+                                        UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("1.00")),
+                                new LedgerEntryInstruction(
+                                        UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("1.00")))));
     }
 
     @Test
@@ -151,22 +186,29 @@ class LedgerClientTest {
                 .willReturn(aResponse().withStatus(201).withFixedDelay(2000)));
         LedgerClient shortTimeoutClient = newClient(wireMock.baseUrl(), Duration.ofSeconds(1), Duration.ofMillis(200));
 
-        assertThrows(LedgerUnavailableException.class, () -> shortTimeoutClient.postPosting(
-                UUID.randomUUID(), "TRANSFER", null, List.of(
-                        new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("1.00")),
-                        new LedgerEntryInstruction(UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("1.00"))
-                )));
+        assertThrows(
+                LedgerUnavailableException.class,
+                () -> shortTimeoutClient.postPosting(
+                        UUID.randomUUID(),
+                        "TRANSFER",
+                        null,
+                        List.of(
+                                new LedgerEntryInstruction(
+                                        UUID.randomUUID(), LedgerEntryType.DEBIT, new BigDecimal("1.00")),
+                                new LedgerEntryInstruction(
+                                        UUID.randomUUID(), LedgerEntryType.CREDIT, new BigDecimal("1.00")))));
     }
 
     @Test
     void getTransaction_returns_present_on_200() {
         UUID txId = UUID.randomUUID();
         wireMock.stubFor(WireMock.get(urlEqualTo("/admin/ledger/transactions/" + txId))
-                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
                         .withBody("""
                                 {"transactionId":"%s","type":"TRANSFER","postedAt":"2026-05-19T14:23:00.123Z","entries":[]}
-                                """.formatted(txId)))
-        );
+                                """.formatted(txId))));
 
         var result = client.getTransaction(txId);
 
@@ -191,7 +233,8 @@ class LedgerClientTest {
         try (ServerSocket socket = new ServerSocket(0)) {
             closedPort = socket.getLocalPort();
         }
-        LedgerClient unreachable = newClient("http://localhost:" + closedPort, Duration.ofSeconds(1), Duration.ofSeconds(1));
+        LedgerClient unreachable =
+                newClient("http://localhost:" + closedPort, Duration.ofSeconds(1), Duration.ofSeconds(1));
 
         assertThrows(LedgerUnavailableException.class, () -> unreachable.getTransaction(UUID.randomUUID()));
     }
