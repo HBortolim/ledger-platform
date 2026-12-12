@@ -89,3 +89,10 @@ type ErrInsufficientCredit struct {
 func (e ErrInsufficientCredit) Error() string {
 	return fmt.Sprintf("insufficient credit on card account %s", e.AccountID)
 }
+
+var (
+	// ErrNotACapture: the id given as the capture to refund is unknown or is not a CARD_CAPTURE.
+	ErrNotACapture = errors.New("transaction is not a card capture")
+	// ErrRefundExceedsCapture: refunds of one capture add up to at most what was captured.
+	ErrRefundExceedsCapture = errors.New("refund exceeds the captured amount")
+)
