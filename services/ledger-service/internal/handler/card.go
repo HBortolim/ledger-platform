@@ -20,6 +20,7 @@ type cardService interface {
 	Void(ctx context.Context, holdID uuid.UUID) (domain.Hold, error)
 	GetHold(ctx context.Context, holdID uuid.UUID) (domain.Hold, error)
 	Capture(ctx context.Context, in service.CaptureInput) (domain.LedgerTransaction, bool, error)
+	Refund(ctx context.Context, in service.RefundInput) (domain.LedgerTransaction, bool, error)
 }
 
 type CardHandler struct {
@@ -214,11 +215,44 @@ func (h *CardHandler) Capture(c *gin.Context) {
 	c.JSON(status, renderPosting(tx))
 }
 
+type refundRequest struct {
+	TransactionID        uuid.UUID `json:"transactionId" binding:"required"`
+	CaptureTransactionID uuid.UUID `json:"captureTransactionId" binding:"required"`
+	Amount               string    `json:"amount" binding:"required"`
+}
+
+func (h *CardHandler) Refund(c *gin.Context) {
+	var req refundRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "VALIDATION_ERROR", Message: err.Error()})
+		return
+	}
+	tx, created, err := h.svc.Refund(c.Request.Context(), service.RefundInput{
+		TransactionID: req.TransactionID, CaptureTransactionID: req.CaptureTransactionID, Amount: req.Amount,
+	})
+	if err != nil {
+		renderCardError(c, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	c.JSON(status, renderPosting(tx))
+}
+
 func renderCardError(c *gin.Context, err error) {
 	var invalid domain.ErrInvalidAmount
 	var credit domain.ErrInsufficientCredit
 	var dailyCap domain.ErrDailyCapExceeded
+	var funds domain.ErrInsufficientFunds
 	switch {
+	case errors.As(err, &funds):
+		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "INSUFFICIENT_FUNDS", Message: funds.Error()})
+	case errors.Is(err, domain.ErrNotACapture):
+		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "NOT_A_CAPTURE", Message: err.Error()})
+	case errors.Is(err, domain.ErrRefundExceedsCapture):
+		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "REFUND_EXCEEDS_CAPTURE", Message: err.Error()})
 	case errors.As(err, &credit):
 		c.JSON(http.StatusUnprocessableEntity, errorResponse{Code: "INSUFFICIENT_CREDIT", Message: credit.Error()})
 	case errors.As(err, &dailyCap):
