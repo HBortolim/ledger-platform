@@ -3,11 +3,13 @@ package com.ledger.wallet.application.idempotency;
 import com.ledger.wallet.application.command.DepositCommand;
 import com.ledger.wallet.application.command.TransferCommand;
 import com.ledger.wallet.application.command.WithdrawalCommand;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -57,6 +59,33 @@ public final class RequestFingerprint {
         try {
             String json = MAPPER.writeValueAsString(canonical);
             return sha256Hex(json);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to compute request fingerprint", e);
+        }
+    }
+
+    /**
+     * A card-simulator call. {@code type} and the id from the path are part of the fingerprint, so a key
+     * cannot be replayed against another operation or another authorization. Null fields are left out.
+     */
+    public static String ofCardOperation(String type, UUID targetId, UUID cardId, UUID merchantId, BigDecimal amount) {
+        Map<String, Object> canonical = new LinkedHashMap<>();
+        canonical.put("type", type);
+        if (targetId != null) {
+            canonical.put("targetId", targetId.toString());
+        }
+        if (cardId != null) {
+            canonical.put("cardId", cardId.toString());
+        }
+        if (merchantId != null) {
+            canonical.put("merchantId", merchantId.toString());
+        }
+        if (amount != null) {
+            canonical.put("amount", amount.toPlainString());
+        }
+
+        try {
+            return sha256Hex(MAPPER.writeValueAsString(canonical));
         } catch (Exception e) {
             throw new IllegalStateException("Failed to compute request fingerprint", e);
         }
