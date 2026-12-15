@@ -22,5 +22,9 @@ public final class DomainErrorCode {
     // POST /auth/login
     public static final String INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
 
+    // Card simulator: the card or merchant named in the request does not exist
+    public static final String CARD_NOT_FOUND = "CARD_NOT_FOUND";
+    public static final String MERCHANT_NOT_FOUND = "MERCHANT_NOT_FOUND";
+
     private DomainErrorCode() {}
 }

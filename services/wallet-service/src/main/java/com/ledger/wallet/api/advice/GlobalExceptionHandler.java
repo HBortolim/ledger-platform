@@ -1,5 +1,7 @@
 package com.ledger.wallet.api.advice;
 
+import com.ledger.wallet.api.dto.AmountRequest;
+import com.ledger.wallet.api.dto.AuthorizeRequest;
 import com.ledger.wallet.api.dto.CreateDepositRequest;
 import com.ledger.wallet.api.dto.CreateTransferRequest;
 import com.ledger.wallet.api.dto.CreateWithdrawalRequest;
@@ -69,7 +71,9 @@ public class GlobalExceptionHandler {
         Object target = ex.getBindingResult().getTarget();
         boolean isTransferAmountFailure = (target instanceof CreateTransferRequest
                         || target instanceof CreateDepositRequest
-                        || target instanceof CreateWithdrawalRequest)
+                        || target instanceof CreateWithdrawalRequest
+                        || target instanceof AuthorizeRequest
+                        || target instanceof AmountRequest)
                 && ex.getBindingResult().getFieldErrors().stream().allMatch(fe -> "amount".equals(fe.getField()));
 
         if (isTransferAmountFailure) {
