@@ -64,6 +64,10 @@ jwt:
   public-key-path: ${JWT_PUBLIC_KEY_PATH:keys/public.pem}
   private-key-path: ${JWT_PRIVATE_KEY_PATH:keys/private.pem}
 
+cards:
+  # What a new card can owe at most, in USD.
+  default-credit-limit: ${CARD_DEFAULT_CREDIT_LIMIT:5000.00}
+
 auth:
   # Password of the seeded demo users. Empty seeds nothing.
   demo-password: ${DEMO_PASSWORD:}

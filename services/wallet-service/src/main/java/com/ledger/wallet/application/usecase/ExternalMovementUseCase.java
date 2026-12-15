@@ -3,8 +3,7 @@ package com.ledger.wallet.application.usecase;
 import com.ledger.wallet.application.command.DepositCommand;
 import com.ledger.wallet.application.command.WithdrawalCommand;
 import com.ledger.wallet.application.idempotency.IdempotencyKeys;
-import com.ledger.wallet.application.idempotency.IdempotencyResult;
-import com.ledger.wallet.application.idempotency.IdempotencyService;
+import com.ledger.wallet.application.idempotency.IdempotentExecutor;
 import com.ledger.wallet.application.idempotency.RequestFingerprint;
 import com.ledger.wallet.application.ledger.LedgerEntryInstruction;
 import com.ledger.wallet.application.ledger.LedgerEntryType;
@@ -12,8 +11,6 @@ import com.ledger.wallet.application.ledger.LedgerGateway;
 import com.ledger.wallet.application.ledger.LedgerPosting;
 import com.ledger.wallet.application.ledger.PostPostingResult;
 import com.ledger.wallet.domain.exception.DomainValidationException;
-import com.ledger.wallet.domain.exception.LedgerUnavailableException;
-import com.ledger.wallet.domain.exception.TransferInProgressException;
 import com.ledger.wallet.domain.exception.code.DomainErrorCode;
 import com.ledger.wallet.domain.model.AuthenticatedUser;
 import com.ledger.wallet.domain.model.DomainError;
@@ -38,17 +35,17 @@ public class ExternalMovementUseCase {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final WalletRepository walletRepository;
-    private final IdempotencyService idempotencyService;
+    private final IdempotentExecutor idempotentExecutor;
     private final LedgerGateway ledgerGateway;
     private final UUID systemAccountId;
 
     public ExternalMovementUseCase(
             WalletRepository walletRepository,
-            IdempotencyService idempotencyService,
+            IdempotentExecutor idempotentExecutor,
             LedgerGateway ledgerGateway,
             @Value("${ledger.system-account-id}") UUID systemAccountId) {
         this.walletRepository = walletRepository;
-        this.idempotencyService = idempotencyService;
+        this.idempotentExecutor = idempotentExecutor;
         this.ledgerGateway = ledgerGateway;
         this.systemAccountId = systemAccountId;
     }
@@ -110,41 +107,18 @@ public class ExternalMovementUseCase {
             return postToLedger(IdempotencyKeys.randomTransactionId(), type, description, entries);
         }
 
-        IdempotencyResult result = idempotencyService.begin(principal.userId(), idempotencyKey, fingerprint);
-
-        return switch (result) {
-            case IdempotencyResult.New(UUID transactionId) -> {
-                TransferOutcome outcome;
-                try {
-                    outcome = postToLedger(transactionId, type, description, entries);
-                } catch (LedgerUnavailableException e) {
-                    idempotencyService.markFailed(principal.userId(), idempotencyKey);
-                    throw e;
-                }
-                idempotencyService.complete(principal.userId(), idempotencyKey, outcome.httpStatus(), outcome.body());
-                yield outcome;
-            }
-            case IdempotencyResult.Replay(int status, String body) -> new TransferOutcome(status, body);
-            case IdempotencyResult.Mismatch ignored ->
-                throw new DomainValidationException(List.of(DomainError.of(
-                        DomainErrorCode.IDEMPOTENCY_KEY_MISMATCH,
-                        "Idempotency-Key was already used with a different request")));
-            case IdempotencyResult.InProgress ignored -> recoverFromInProgress(principal.userId(), idempotencyKey);
-        };
+        return idempotentExecutor.execute(
+                principal.userId(),
+                idempotencyKey,
+                fingerprint,
+                transactionId -> postToLedger(transactionId, type, description, entries),
+                this::recover);
     }
 
-    /** §9.2: the process that owned this key may have crashed after the ledger already committed. */
-    private TransferOutcome recoverFromInProgress(UUID userId, String idempotencyKey) {
-        UUID transactionId = IdempotencyKeys.transactionId(userId, idempotencyKey);
-        Optional<LedgerPosting> posting = ledgerGateway.getTransaction(transactionId);
-
-        if (posting.isPresent()) {
-            TransferOutcome outcome =
-                    successOutcome(transactionId, posting.get().postedAt());
-            idempotencyService.complete(userId, idempotencyKey, outcome.httpStatus(), outcome.body());
-            return outcome;
-        }
-        throw new TransferInProgressException();
+    private Optional<TransferOutcome> recover(UUID transactionId) {
+        return ledgerGateway
+                .getTransaction(transactionId)
+                .map(posting -> successOutcome(transactionId, posting.postedAt()));
     }
 
     private TransferOutcome postToLedger(

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.ledger.wallet.application.command.DepositCommand;
 import com.ledger.wallet.application.command.WithdrawalCommand;
 import com.ledger.wallet.application.idempotency.IdempotencyResult;
+import com.ledger.wallet.application.idempotency.IdempotentExecutor;
 import com.ledger.wallet.application.ledger.LedgerEntryInstruction;
 import com.ledger.wallet.application.ledger.LedgerEntryType;
 import com.ledger.wallet.application.ledger.LedgerGateway;
@@ -55,7 +56,8 @@ class ExternalMovementUseCaseTest {
     @BeforeEach
     void setUp() {
         systemAccountId = UUID.randomUUID();
-        useCase = new ExternalMovementUseCase(walletRepository, idempotencyService, ledgerGateway, systemAccountId);
+        useCase = new ExternalMovementUseCase(
+                walletRepository, new IdempotentExecutor(idempotencyService), ledgerGateway, systemAccountId);
         adminId = UUID.randomUUID();
         walletId = UUID.randomUUID();
         admin = new AuthenticatedUser(adminId, "admin");
