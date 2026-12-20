@@ -234,6 +234,14 @@ type reconciliationReport struct {
 		LedgerTotal string `json:"ledgerTotal"`
 		CachedTotal string `json:"cachedTotal"`
 	} `json:"moneySupply"`
+	BelowMinimum struct {
+		Clean        bool `json:"clean"`
+		FindingCount int  `json:"findingCount"`
+	} `json:"belowMinimum"`
+	CaptureMismatch struct {
+		Clean        bool `json:"clean"`
+		FindingCount int  `json:"findingCount"`
+	} `json:"captureMismatch"`
 }
 
 // runReconciliation triggers one pass on the Ledger Service. It returns the status code (200

@@ -9,10 +9,11 @@
 ## What is and is not covered
 
 Clients only ever talk to the Wallet Service (SPEC §5.2), so the OpenAPI file describes that one
-service: wallets and their lifecycle, balances, transfers, admin deposits and withdrawals, the
-admin projection rebuild, and the health probes.
+service: login, wallets and their lifecycle, balances, transfers, cards and merchants, admin
+deposits and withdrawals, the admin merchant simulator (card authorize, capture, void and refund),
+the admin projection rebuild, and the health probes.
 
-The Ledger Service (`POST /ledger/postings`, `POST /admin/reconciliation/run`, …) and the Projection
+The Ledger Service (`POST /ledger/postings`, `POST /ledger/holds`, `POST /admin/reconciliation/run`, …) and the Projection
 Service (`POST /admin/projections/{walletId}/rebuild`) have **internal** routes. They are unauthenticated
 by design and reachable only on the compose network, so they are not part of the public contract. They
 are described in prose in [`docs/architecture/`](../architecture/).
@@ -23,6 +24,9 @@ are described in prose in [`docs/architecture/`](../architecture/).
   (`{errors: [...]}`), empty bodies (ownership failures), and Spring Boot's default error object
   (authentication and malformed requests). The spec's top-level description lists which status codes use which.
 - **Deposits and withdrawals answer `transactionId`; transfers answer `transferId`.**
+- **The card simulator routes require an `Idempotency-Key`**, unlike transfers and deposits, where it is
+  optional. Without it the answer is `400`.
+- **A card that is not yours is indistinguishable from one that does not exist** (`403`, empty body), like wallets.
 - **A wallet that is not yours is indistinguishable from one that does not exist** on every owner-scoped
   endpoint, on purpose, so wallet ids cannot be probed.
 

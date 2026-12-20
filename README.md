@@ -5,14 +5,16 @@
 _v1 is tagged `v1` and used BRL; its recorded results are unchanged. What comes next is in [`docs/SPEC-v2.md`](docs/SPEC-v2.md)._
 
 A double-entry wallet platform: users hold USD wallets, move money between them, and an admin moves money in
-and out. Three services (Java and Go), one Postgres, one Kafka topic.
+and out. Users log in and hold a credit card; a merchant authorizes, captures, voids and refunds against it.
+Three services (Java and Go), one Postgres, one Kafka topic.
 
 The features are ordinary. The point is the guarantees, each one tested and checked while the system runs:
 
 - **No money is created or destroyed**, including under concurrent transfers. Every ledger transaction nets to zero, enforced by a database constraint.
 - **A retry never double-posts.** Writes carry an idempotency key, and the ledger transaction ID is derived from it.
 - **Exactly-once projection.** The read-side balance applies each ledger entry once, in order, and can be rebuilt from the ledger.
-- **Continuous reconciliation.** A job compares the ledger with the projection and reports drift.
+- **Continuous reconciliation.** A job compares the ledger with the projection and reports drift. It also checks that no account is below its minimum and that every captured card hold matches one capture.
+- **Credit that cannot be overspent.** A card's available credit is its limit minus what it owes and what is held, decided under the card's row lock, so concurrent authorizations never exceed the limit.
 
 **Why it is built this way.** The ledger is the only source of truth and is append-only by database permission. Balances are a derived, eventually consistent view, so the read path can fail or lag without touching the money. Each decision, with what was rejected, is an [ADR](docs/decisions/README.md).
 
@@ -107,6 +109,45 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server kafka:29092 --topic ledger.posted.v1 --from-beginning --max-messages 2
 ```
 
+### A card purchase
+
+Same stack. Users log in with a password (the seeded users and their password come from `DEMO_PASSWORD` in `docker-compose.yml`). The merchant side is an admin-only simulator.
+
+```sh
+# 1. Log in as a user and as the admin
+login() { curl -s -X POST localhost:8080/auth/login -H "Content-Type: application/json" \
+  -d "{\"email\":\"$1\",\"password\":\"demo-password\"}" | jq -r .token; }
+ANA=$(login ana@example.com); ADM=$(login admin@example.com)
+
+# 2. Ana's card (201 the first time, 200 with the same card after), and the merchants
+CARD=$(curl -s -X POST localhost:8080/cards -H "Authorization: Bearer $ANA" | jq -r .cardId)
+curl -s localhost:8080/merchants -H "Authorization: Bearer $ANA" | jq
+MERCHANT=20000000-0000-0000-0000-000000000001   # Volt Electronics
+
+# 3. The merchant asks for 80.00: the credit is held, nothing is owed yet
+AUTH=$(curl -s -X POST localhost:8080/admin/card-authorizations -H "Authorization: Bearer $ADM" \
+  -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" \
+  -d "{\"cardId\":\"$CARD\",\"merchantId\":\"$MERCHANT\",\"amount\":\"80.00\"}" | jq -r .authorizationId)
+curl -s localhost:8080/cards/$CARD -H "Authorization: Bearer $ANA" | jq    # held 80.00
+
+# 4. The merchant captures it: Ana now owes 80.00 more
+CAPTURE=$(curl -s -X POST localhost:8080/admin/card-authorizations/$AUTH/capture -H "Authorization: Bearer $ADM" \
+  -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" -d '{"amount":"80.00"}' | jq -r .transactionId)
+
+# 5. A partial refund of 30.00: Ana owes 50.00
+curl -s -X POST localhost:8080/admin/card-captures/$CAPTURE/refunds -H "Authorization: Bearer $ADM" \
+  -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" -d '{"amount":"30.00"}' | jq
+curl -s localhost:8080/cards/$CARD -H "Authorization: Bearer $ANA" | jq    # owed goes up by 50.00 (on a new stack: owed 50.00, available 4950.00)
+
+# 6. The projection catches up with what Ana owes, and reconciliation (including the card checks) is clean
+OWED=$(curl -s localhost:8080/cards/$CARD -H "Authorization: Bearer $ANA" | jq -r .owed)
+until [ "$(docker compose exec -T postgres psql -U ledger -d ledger -Atc \
+  "SELECT -balance FROM projection_db.wallet_balances WHERE wallet_id = '$CARD'")" = "$OWED" ]; do sleep 1; done
+curl -s -X POST localhost:8081/admin/reconciliation/run | jq '{clean, belowMinimum: .belowMinimum.clean, captureMismatch: .captureMismatch.clean}'
+```
+
+A card has one owner, so `GET /cards/{id}` of someone else's card is `403`. Replaying a request with the same `Idempotency-Key` returns the same answer and calls the ledger once; the card routes require the key.
+
 The corrupt, reconcile and rebuild story is in the recorded transcript
 [`docs/results/m6-reconciliation-drift.txt`](docs/results/m6-reconciliation-drift.txt): break a projection row by hand, watch reconciliation report it, rebuild it from the ledger.
 
@@ -157,6 +198,7 @@ make up-obs    # the stack plus Jaeger, Prometheus and Grafana
 | Doc | What is in it |
 |---|---|
 | [`docs/SPEC.md`](docs/SPEC.md) | Requirements, data model, milestones |
+| [`docs/SPEC-v2.md`](docs/SPEC-v2.md) | v2: login, cards, and what comes next |
 | [`docs/architecture/`](docs/architecture/overview.md) | Overview and data flow, with diagrams |
 | [`docs/decisions/`](docs/decisions/README.md) | Architecture decision records |
 | [`docs/api/`](docs/api/README.md) | OpenAPI spec for the Wallet API |

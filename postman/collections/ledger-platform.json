@@ -19,6 +19,36 @@
       "key": "projectionServiceUrl",
       "value": "http://localhost:8082",
       "description": "projection-service base URL"
+    },
+    {
+      "key": "jwt",
+      "value": "",
+      "description": "user token (Login or scripts/generate-jwt.sh)"
+    },
+    {
+      "key": "adminJwt",
+      "value": "",
+      "description": "admin token for /admin, /deposits and /withdrawals"
+    },
+    {
+      "key": "cardId",
+      "value": "",
+      "description": "set by Create Card"
+    },
+    {
+      "key": "merchantId",
+      "value": "20000000-0000-0000-0000-000000000001",
+      "description": "Volt Electronics; see List Merchants"
+    },
+    {
+      "key": "authorizationId",
+      "value": "",
+      "description": "set by Authorize Card Payment"
+    },
+    {
+      "key": "captureTransactionId",
+      "value": "",
+      "description": "set by Capture Card Payment"
     }
   ],
   "item": [
@@ -41,6 +71,41 @@
             "url": "{{walletServiceUrl}}/health/ready",
             "description": "Readiness probe \u2014 returns 200 when dependencies are reachable."
           }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "url": "{{walletServiceUrl}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"email\": \"ana@example.com\",\n  \"password\": \"demo-password\"\n}"
+            },
+            "description": "Log in with a seeded user (ana@example.com, bruno@example.com or admin@example.com; the password is DEMO_PASSWORD in docker-compose.yml). Stores the token in {{jwt}}; log in as admin and copy the token to {{adminJwt}} for the /admin routes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('jwt', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Create Wallet",
@@ -245,6 +310,192 @@
             ],
             "description": "Admin-gated proxy to the Projection Service's own rebuild endpoint (same path, different host/auth). Writes a PROJECTION_REBUILD audit row on success; degrades to 503 + Retry-After if the Projection Service is unreachable (ADR-0016, NFR-AVAIL-4)."
           }
+        },
+        {
+          "name": "Create Card",
+          "request": {
+            "method": "POST",
+            "url": "{{walletServiceUrl}}/cards",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt}}"
+              }
+            ],
+            "description": "Get your credit card: 201 the first time, 200 with the same card after. Stores {{cardId}}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('cardId', pm.response.json().cardId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Card",
+          "request": {
+            "method": "GET",
+            "url": "{{walletServiceUrl}}/cards/{{cardId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt}}"
+              }
+            ],
+            "description": "What you owe, what is held and what is still available. 403 for a card that is not yours or does not exist."
+          }
+        },
+        {
+          "name": "List Merchants",
+          "request": {
+            "method": "GET",
+            "url": "{{walletServiceUrl}}/merchants",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt}}"
+              }
+            ],
+            "description": "The fixed list of merchants a card can be used at."
+          }
+        },
+        {
+          "name": "Authorize Card Payment",
+          "request": {
+            "method": "POST",
+            "url": "{{walletServiceUrl}}/admin/card-authorizations",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"cardId\": \"{{cardId}}\",\n  \"merchantId\": \"{{merchantId}}\",\n  \"amount\": \"80.00\"\n}"
+            },
+            "description": "Merchant simulator, admin only. Holds the amount on the card. Idempotency-Key is required. Stores {{authorizationId}}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('authorizationId', pm.response.json().authorizationId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Capture Card Payment",
+          "request": {
+            "method": "POST",
+            "url": "{{walletServiceUrl}}/admin/card-authorizations/{{authorizationId}}/capture",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"amount\": \"80.00\"\n}"
+            },
+            "description": "Merchant simulator, admin only. Turns the hold into a charge; the amount may be less than the hold. Idempotency-Key is required. Stores {{captureTransactionId}}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('captureTransactionId', pm.response.json().transactionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Void Card Authorization",
+          "request": {
+            "method": "POST",
+            "url": "{{walletServiceUrl}}/admin/card-authorizations/{{authorizationId}}/void",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "description": "Merchant simulator, admin only. Releases the hold; no body. Idempotency-Key is required."
+          }
+        },
+        {
+          "name": "Refund Card Capture",
+          "request": {
+            "method": "POST",
+            "url": "{{walletServiceUrl}}/admin/card-captures/{{captureTransactionId}}/refunds",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"amount\": \"30.00\"\n}"
+            },
+            "description": "Merchant simulator, admin only. Gives part or all of a capture back. Idempotency-Key is required."
+          }
         }
       ]
     },
@@ -297,6 +548,134 @@
             "method": "GET",
             "url": "{{ledgerServiceUrl}}/admin/ledger/transactions/:id",
             "description": "Admin \u2014 fetch a transaction by ID."
+          }
+        },
+        {
+          "name": "Create Account",
+          "request": {
+            "method": "POST",
+            "url": "{{ledgerServiceUrl}}/ledger/accounts",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"accountId\": \"{{cardId}}\",\n  \"type\": \"CARD\",\n  \"creditLimit\": \"5000.00\"\n}"
+            },
+            "description": "Create a CARD (with creditLimit) or MERCHANT account. 201 new, 200 if the same already exists, 409 ACCOUNT_CONFLICT if it differs."
+          }
+        },
+        {
+          "name": "Get Account",
+          "request": {
+            "method": "GET",
+            "url": "{{ledgerServiceUrl}}/ledger/accounts/{{cardId}}",
+            "header": [],
+            "description": "balance, minimumBalance, held and available, all strings; minimumBalance and available are null for the system account."
+          }
+        },
+        {
+          "name": "Create Hold",
+          "request": {
+            "method": "POST",
+            "url": "{{ledgerServiceUrl}}/ledger/holds",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"holdId\": \"{{$guid}}\",\n  \"cardAccountId\": \"{{cardId}}\",\n  \"merchantAccountId\": \"{{merchantId}}\",\n  \"amount\": \"80.00\"\n}"
+            },
+            "description": "Authorize: reserve credit on a card for a merchant. 201 new, 200 identical replay, 409 HOLD_CONFLICT if the id was used differently."
+          }
+        },
+        {
+          "name": "Get Hold",
+          "request": {
+            "method": "GET",
+            "url": "{{ledgerServiceUrl}}/ledger/holds/{{authorizationId}}",
+            "header": [],
+            "description": "The hold. status is ACTIVE, CAPTURED, VOIDED or EXPIRED (derived)."
+          }
+        },
+        {
+          "name": "Capture Hold",
+          "request": {
+            "method": "POST",
+            "url": "{{ledgerServiceUrl}}/ledger/holds/{{authorizationId}}/capture",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"transactionId\": \"{{$guid}}\",\n  \"amount\": \"80.00\"\n}"
+            },
+            "description": "Post the capture (debit card, credit merchant). One capture per hold; a retry with the same transactionId returns the original."
+          }
+        },
+        {
+          "name": "Void Hold",
+          "request": {
+            "method": "POST",
+            "url": "{{ledgerServiceUrl}}/ledger/holds/{{authorizationId}}/void",
+            "header": [],
+            "description": "Release the hold. 200 also if it is already voided; no body."
+          }
+        },
+        {
+          "name": "Create Refund",
+          "request": {
+            "method": "POST",
+            "url": "{{ledgerServiceUrl}}/ledger/refunds",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"transactionId\": \"{{$guid}}\",\n  \"captureTransactionId\": \"{{captureTransactionId}}\",\n  \"amount\": \"30.00\"\n}"
+            },
+            "description": "Refund a capture, fully or in part; the total never exceeds the capture."
+          }
+        },
+        {
+          "name": "Run Reconciliation",
+          "request": {
+            "method": "POST",
+            "url": "{{ledgerServiceUrl}}/admin/reconciliation/run",
+            "header": [],
+            "description": "One reconciliation pass: invariant, projection drift, money supply, accounts below their minimum and capture mismatches. 409 while another pass runs."
           }
         }
       ]
