@@ -91,3 +91,9 @@ a normal wallet's very first transfer would otherwise slip through the same heur
 - The daily cap keeps its exemption for the configured system account id (ADR-0011).
 - At startup the service calls `EnsureSystemAccount`, so a `SYSTEM_ACCOUNT_ID` override gets the floorless row
   too. The match is still on the configured id and the stored `NULL`, never on "no lock row".
+
+### Amendment 2026-12-20
+
+[ADR-0022](0022-per-account-minimum-balance.md) moves the exemption from a configured account id onto
+the account's own row: the system account is the account whose minimum balance is `NULL`. It may
+still go negative; the posting code no longer knows which account it is.

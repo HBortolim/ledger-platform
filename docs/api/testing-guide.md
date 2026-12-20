@@ -15,6 +15,17 @@ How to generate JWT tokens and test the wallet-service endpoints from the comman
 
 All commands run from the **repo root** (`ledger-platform/`).
 
+### Or log in
+
+The seeded users can get a token without the script. The password is `DEMO_PASSWORD` in `docker-compose.yml`:
+
+```sh
+TOKEN=$(curl -s -X POST localhost:8080/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"ana@example.com","password":"demo-password"}' | jq -r .token)
+ADMIN_TOKEN=$(curl -s -X POST localhost:8080/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"admin@example.com","password":"demo-password"}' | jq -r .token)
+```
+
 ### Generate a user token
 
 ```sh
@@ -182,7 +193,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/wallets/some-id/b
 
 | File | Tracked in git | Purpose |
 |------|---------------|---------|
-| `keys/private.pem` | No (`keys/.gitignore`) | Signs tokens; only used by the script |
+| `keys/private.pem` | No (`keys/.gitignore`) | Signs tokens: the script uses it, and so does the Wallet Service for `POST /auth/login` (compose mounts it read-only) |
 | `keys/public.pem` | Yes (safe to commit) | Verifies tokens; loaded by the service at startup |
 
 To rotate the key pair, delete both files and re-run `./scripts/generate-jwt.sh`.

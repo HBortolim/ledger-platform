@@ -4,8 +4,9 @@ info:
   version: 1.0.0
   summary: The public API of the platform. Clients only ever talk to the Wallet Service.
   description: |
-    Wallet lifecycle, balances, transfers, and admin-only external money movements
-    (deposits and withdrawals) and projection rebuild.
+    Login, wallet lifecycle, balances, transfers, credit cards, and the admin-only operations:
+    external money movements (deposits and withdrawals), projection rebuild and the merchant
+    simulator (card authorize, capture, void and refund).
 
     This file is the **contract** for the Wallet Service's public API. It was written from the
     code (controllers, `GlobalExceptionHandler`, `SecurityConfig`) and the existing integration
@@ -14,8 +15,11 @@ info:
 
     ## Authentication
 
-    Every endpoint except the health probes needs `Authorization: Bearer <JWT>`. Tokens are
-    RS256-signed; the service verifies them with a public key and reads two claims:
+    Every endpoint except `POST /auth/login` and the health probes needs
+    `Authorization: Bearer <JWT>`. `POST /auth/login` trades an email and a password for a token.
+    Users are seeded (there is no signup); locally `ana@example.com` and `bruno@example.com` are
+    users and `admin@example.com` is an admin, all with the password in `DEMO_PASSWORD`.
+    Tokens are RS256-signed; the service verifies them with a public key and reads two claims:
 
     - `sub` — the caller's user id, **a UUID** (anything else is a 401);
     - `role` — compared case-insensitively. `admin` is required for `/deposits`, `/withdrawals`
@@ -26,7 +30,8 @@ info:
     ## Idempotency
 
     `POST /transfers`, `/deposits` and `/withdrawals` accept an optional `Idempotency-Key`
-    header. Keys are scoped per caller. Behaviour:
+    header. The four card simulator routes under `/admin/card-*` **require** it (`400` without).
+    Keys are scoped per caller. Behaviour:
 
     - **Replay** (same key, same body): the stored status and body come back byte for byte,
       including stored `422` rejections; no second ledger posting is made.
@@ -36,6 +41,10 @@ info:
       `IN_PROGRESS` and the client should retry.
     - Records expire after 24 hours.
     - Without the header the request still works, but duplicate protection is the client's job.
+    - On the card simulator routes the key also names the result: the authorization id of an
+      authorize, the transaction id of a capture or a refund. The operation and the id in the
+      path are part of what the key is compared with, so one key cannot be reused on another
+      operation or another authorization (`422 IDEMPOTENCY_KEY_MISMATCH`).
 
     ## Errors
 
@@ -56,6 +65,7 @@ info:
     Amounts are sent as strings with **exactly two decimals** and a value greater than zero
     (`"100.00"`). Anything else is `422 INVALID_AMOUNT`. Balances come back as JSON numbers
     (`500.00`) — read them with a decimal type, not a binary float, when exactness matters.
+    Card amounts follow the same rule: sent as strings, read back as numbers.
   license:
     name: UNLICENSED
     identifier: UNLICENSED
@@ -65,6 +75,14 @@ servers:
 security:
   - bearerAuth: []
 tags:
+  - name: Auth
+    description: Log in with an email and a password.
+  - name: Cards
+    description: A user's credit card, and the merchants it can be used at.
+  - name: Card simulator
+    description: |
+      Admin-only stand-ins for a merchant: authorize, capture, void and refund a card payment.
+      A checkout will call the same operations later.
   - name: Wallets
     description: Create and inspect wallets, and move them through their lifecycle.
   - name: Transfers
@@ -494,6 +512,319 @@ paths:
               example:
                 code: PROJECTION_UNAVAILABLE
                 message: null
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in with an email and a password
+      description: |
+        Returns an RS256 JWT with the same claims as every other token (`sub`, `role`). The email
+        is trimmed and compared case-insensitively. An unknown email and a wrong password get the
+        **same** `401`, in the same time, so accounts cannot be probed. Neither the email nor the
+        password is logged.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: ana@example.com
+              password: demo-password
+      responses:
+        '200':
+          description: Logged in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                token: eyJhbGciOiJSUzI1NiJ9.e30.signature
+                expiresInSeconds: 3600
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: The email or the password is wrong. The answer is the same for both.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_CREDENTIALS
+                message: invalid email or password
+  /cards:
+    post:
+      tags: [Cards]
+      operationId: createCard
+      summary: Get your credit card
+      description: |
+        A user has one card. The first call creates it with the default credit limit
+        (`5000.00`) and answers `201`; later calls answer `200` with the same card. If the Ledger
+        Service is down, the card is stored but has no ledger account yet: the call is `503`, and
+        repeating it finishes the job.
+      responses:
+        '200':
+          description: You already had a card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+              example:
+                cardId: 0f907b3c-94e8-45ca-84f9-7d646218bf39
+                creditLimit: 5000.00
+        '201':
+          description: The card was created.
+          headers:
+            Location:
+              description: The new card, `/cards/{cardId}`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+              example:
+                cardId: 0f907b3c-94e8-45ca-84f9-7d646218bf39
+                creditLimit: 5000.00
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/LedgerUnavailable'
+  /cards/{cardId}:
+    get:
+      tags: [Cards]
+      operationId: getCard
+      summary: What you owe on a card, and what you can still spend
+      description: |
+        `owed` is what must be paid back (zero if the card is in credit). `held` is credit
+        reserved by authorizations that are not captured yet. `available` is
+        `creditLimit - owed - held`. All of it is read from the ledger, so it is never stale.
+
+        A card that is not yours, and a card that does not exist, both answer `403` with an
+        empty body, so card ids cannot be probed.
+      parameters:
+        - $ref: '#/components/parameters/CardId'
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardDetails'
+              example:
+                cardId: 0f907b3c-94e8-45ca-84f9-7d646218bf39
+                currency: USD
+                creditLimit: 5000.00
+                owed: 50.00
+                held: 0.00
+                available: 4950.00
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenOwnership'
+        '503':
+          $ref: '#/components/responses/LedgerUnavailable'
+  /merchants:
+    get:
+      tags: [Cards]
+      operationId: listMerchants
+      summary: The merchants a card can be used at
+      description: A fixed list, ordered by id.
+      responses:
+        '200':
+          description: The merchants.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Merchant'
+              example:
+                - merchantId: 20000000-0000-0000-0000-000000000001
+                  name: Volt Electronics
+                  category: ELECTRONICS
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /admin/card-authorizations:
+    post:
+      tags: [Card simulator]
+      operationId: authorizeCardPayment
+      summary: Authorize a card payment (admin only)
+      description: |
+        Holds `amount` of the card's credit for the merchant. Nothing is owed until the hold is
+        captured. The hold lasts 7 days; after that it stops counting by itself. The card and the
+        merchant must exist (`CARD_NOT_FOUND`, `MERCHANT_NOT_FOUND`), and the ledger can refuse
+        with `INSUFFICIENT_CREDIT` or `DAILY_LIMIT_EXCEEDED`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizeRequest'
+            example:
+              cardId: 0f907b3c-94e8-45ca-84f9-7d646218bf39
+              merchantId: 20000000-0000-0000-0000-000000000001
+              amount: '80.00'
+      responses:
+        '201':
+          description: The credit is held. (Also returned on an idempotent replay.)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorizationResponse'
+              example:
+                authorizationId: e211cea4-56c1-52eb-a9d4-609f97cbb00c
+                status: AUTHORIZED
+                at: '2026-12-20T21:44:57.248559Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenRole'
+        '409':
+          $ref: '#/components/responses/SimulatorConflict'
+        '422':
+          $ref: '#/components/responses/SimulatorRejected'
+        '503':
+          $ref: '#/components/responses/LedgerUnavailable'
+  /admin/card-authorizations/{authorizationId}/capture:
+    post:
+      tags: [Card simulator]
+      operationId: captureCardPayment
+      summary: Capture an authorization (admin only)
+      description: |
+        Turns the hold into a charge: the card owes `amount` and the merchant is credited. `amount`
+        may be less than the hold, in which case the rest is released. A hold can be captured once.
+        The ledger refuses a capture of an expired, voided or already captured hold, and one above
+        the hold (`CAPTURE_EXCEEDS_HOLD`).
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationId'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+            example:
+              amount: '80.00'
+      responses:
+        '201':
+          description: Captured. `transactionId` is what a refund names. (Also returned on an idempotent replay.)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResponse'
+              example:
+                transactionId: ca431f08-8cfc-568c-b478-0a99e13dd9d1
+                status: CAPTURED
+                at: '2026-12-20T21:44:57.348559Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenRole'
+        '404':
+          $ref: '#/components/responses/SimulatorNotFound'
+        '409':
+          $ref: '#/components/responses/SimulatorConflict'
+        '422':
+          $ref: '#/components/responses/SimulatorRejected'
+        '503':
+          $ref: '#/components/responses/LedgerUnavailable'
+  /admin/card-authorizations/{authorizationId}/void:
+    post:
+      tags: [Card simulator]
+      operationId: voidCardAuthorization
+      summary: Void an authorization (admin only)
+      description: |
+        Releases the hold; no money moves. Voiding a hold that is already voided is not an error.
+        The request has no body.
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationId'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      responses:
+        '200':
+          description: The hold is voided. (Also returned on an idempotent replay.)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+              example:
+                authorizationId: e211cea4-56c1-52eb-a9d4-609f97cbb00c
+                status: VOIDED
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenRole'
+        '404':
+          $ref: '#/components/responses/SimulatorNotFound'
+        '409':
+          $ref: '#/components/responses/SimulatorConflict'
+        '422':
+          $ref: '#/components/responses/SimulatorRejected'
+        '503':
+          $ref: '#/components/responses/LedgerUnavailable'
+  /admin/card-captures/{transactionId}/refunds:
+    post:
+      tags: [Card simulator]
+      operationId: refundCardCapture
+      summary: Refund a capture, fully or in part (admin only)
+      description: |
+        Gives `amount` back to the card and takes it from the merchant. Refunds of one capture
+        add up to at most the captured amount (`REFUND_EXCEEDS_CAPTURE`). `transactionId` in the
+        path is the `transactionId` the capture returned; anything else is `NOT_A_CAPTURE`.
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          description: The id of the capture to refund.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+            example:
+              amount: '30.00'
+      responses:
+        '201':
+          description: Refunded. `transactionId` is the refund's own id. (Also returned on an idempotent replay.)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostingResponse'
+              example:
+                transactionId: 88ca20ab-9c03-5836-a607-03bb623c8edd
+                status: REFUNDED
+                at: '2026-12-20T21:44:57.448559Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenRole'
+        '404':
+          $ref: '#/components/responses/SimulatorNotFound'
+        '409':
+          $ref: '#/components/responses/SimulatorConflict'
+        '422':
+          $ref: '#/components/responses/SimulatorRejected'
+        '503':
+          $ref: '#/components/responses/LedgerUnavailable'
   /health/live:
     get:
       tags: [Health]
@@ -561,6 +892,32 @@ components:
       description: |
         Any string up to 128 characters, unique per intended operation (a UUID is a good choice).
         Scoped to the caller. See "Idempotency" above.
+      schema:
+        type: string
+        maxLength: 128
+    CardId:
+      name: cardId
+      in: path
+      required: true
+      description: The card's id. A value that is not a UUID is `400`.
+      schema:
+        type: string
+        format: uuid
+    AuthorizationId:
+      name: authorizationId
+      in: path
+      required: true
+      description: The `authorizationId` an authorize returned. A value that is not a UUID is `400`.
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKeyRequired:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Any string up to 128 characters, unique per intended operation. Scoped to the caller. See
+        "Idempotency" above. Without it the request is `400`.
       schema:
         type: string
         maxLength: 128
@@ -657,6 +1014,42 @@ components:
             errors:
               - code: WALLET_NOT_ACTIVE
                 message: wallet is not ACTIVE
+    SimulatorNotFound:
+      description: The ledger has no such hold or capture (or account).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrors'
+          example:
+            errors:
+              - code: HOLD_NOT_FOUND
+                message: null
+    SimulatorConflict:
+      description: |
+        The ledger holds a different request under this id: `HOLD_CONFLICT` or `ACCOUNT_CONFLICT`,
+        or the hold is no longer active (`HOLD_NOT_ACTIVE`). The ledger's status is passed through.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrors'
+          example:
+            errors:
+              - code: HOLD_NOT_ACTIVE
+                message: hold is not active
+    SimulatorRejected:
+      description: |
+        Refused. `errors[0].code` is one of: `INVALID_AMOUNT`, `IDEMPOTENCY_KEY_MISMATCH`,
+        `CARD_NOT_FOUND`, `MERCHANT_NOT_FOUND`, or a code the ledger gave: `INSUFFICIENT_CREDIT`,
+        `DAILY_LIMIT_EXCEEDED`, `HOLD_EXPIRED`, `CAPTURE_EXCEEDS_HOLD`, `NOT_A_CAPTURE`,
+        `REFUND_EXCEEDS_CAPTURE`. A refusal is stored under the key and replayed like a success.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrors'
+          example:
+            errors:
+              - code: INSUFFICIENT_CREDIT
+                message: insufficient credit on card account 0f907b3c-94e8-45ca-84f9-7d646218bf39
     LedgerUnavailable:
       description: The Ledger Service is unreachable or answered unexpectedly. Retry with the same `Idempotency-Key`.
       headers:
@@ -808,6 +1201,121 @@ components:
         rebuiltAt:
           type: string
           format: date-time
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+          format: password
+    LoginResponse:
+      type: object
+      required: [token, expiresInSeconds]
+      properties:
+        token:
+          type: string
+          description: An RS256 JWT, to send as the `Authorization` header as `Bearer <token>`.
+        expiresInSeconds:
+          type: integer
+    Card:
+      type: object
+      required: [cardId, creditLimit]
+      properties:
+        cardId:
+          type: string
+          format: uuid
+        creditLimit:
+          type: number
+          description: The most the card can owe, in USD (two decimals, e.g. `5000.00`).
+    CardDetails:
+      type: object
+      required: [cardId, currency, creditLimit, owed, held, available]
+      properties:
+        cardId:
+          type: string
+          format: uuid
+        currency:
+          type: string
+          enum: [USD]
+        creditLimit:
+          type: number
+        owed:
+          type: number
+          description: What must be paid back; never negative.
+        held:
+          type: number
+          description: Credit reserved by authorizations that are not captured yet.
+        available:
+          type: number
+          description: Credit left to spend.
+    Merchant:
+      type: object
+      required: [merchantId, name, category]
+      properties:
+        merchantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+    AuthorizeRequest:
+      type: object
+      required: [cardId, merchantId, amount]
+      properties:
+        cardId:
+          type: string
+          format: uuid
+        merchantId:
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/Amount'
+    AmountRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          $ref: '#/components/schemas/Amount'
+    AuthorizationResponse:
+      type: object
+      required: [authorizationId, status, at]
+      properties:
+        authorizationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [AUTHORIZED]
+        at:
+          type: string
+          format: date-time
+    PostingResponse:
+      type: object
+      required: [transactionId, status, at]
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [CAPTURED, REFUNDED]
+        at:
+          type: string
+          format: date-time
+          description: When the ledger posted it.
+    VoidResponse:
+      type: object
+      required: [authorizationId, status]
+      properties:
+        authorizationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [VOIDED]
     ErrorCode:
       type: string
       description: A stable machine-readable code. Clients should tolerate codes not listed here.
@@ -825,6 +1333,19 @@ components:
         - PROJECTION_UNAVAILABLE
         - WALLET_CLOSED
         - NONZERO_BALANCE
+        - INVALID_CREDENTIALS
+        - CARD_NOT_FOUND
+        - MERCHANT_NOT_FOUND
+        - INSUFFICIENT_CREDIT
+        - HOLD_NOT_FOUND
+        - HOLD_CONFLICT
+        - HOLD_EXPIRED
+        - HOLD_NOT_ACTIVE
+        - CAPTURE_EXCEEDS_HOLD
+        - NOT_A_CAPTURE
+        - REFUND_EXCEEDS_CAPTURE
+        - ACCOUNT_NOT_FOUND
+        - ACCOUNT_CONFLICT
     Error:
       type: object
       required: [code]

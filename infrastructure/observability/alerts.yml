@@ -19,7 +19,7 @@ groups:
           severity: page
         annotations:
           summary: "Reconciliation found drift in check {{ $labels.check }}"
-          description: "invariant = unbalanced ledger (P0); projection = a wallet's projected balance disagrees with the ledger (rebuild it once the consumer is healthy); money_supply = the system does not net to zero."
+          description: "invariant = unbalanced ledger (P0); projection = a wallet's projected balance disagrees with the ledger (rebuild it once the consumer is healthy); money_supply = the system does not net to zero; below_minimum = an account's balance is under its floor (a card past its limit, a wallet below zero); capture_mismatch = a captured card hold and its capture posting disagree."
 
       # The gauge only advances on a CLEAN pass, so this fires both when the job has died and when
       # drift persists. 7200s = 2x the default hourly interval. The "> 0" guard keeps it quiet on

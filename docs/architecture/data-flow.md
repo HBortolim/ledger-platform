@@ -8,7 +8,8 @@ reason, the ADR is linked.
 - [2. How the projection applies an event](#2-how-the-projection-applies-an-event)
 - [3. Reading a balance](#3-reading-a-balance)
 - [4. Deposits and withdrawals](#4-deposits-and-withdrawals)
-- [5. Reconciliation and rebuild](#5-reconciliation-and-rebuild)
+- [5. A card purchase](#5-a-card-purchase)
+- [6. Reconciliation and rebuild](#6-reconciliation-and-rebuild)
 - [Failure modes](#failure-modes)
 
 ## 1. A transfer
@@ -141,7 +142,56 @@ that the whole platform nets to zero (NFR-CONS-5).
 Both use the same idempotency lifecycle, deterministic transaction id and ledger call as a transfer
 (`ExternalMovementUseCase`), and the system account is exempt from the daily cap (ADR-0011 amendment).
 
-## 5. Reconciliation and rebuild
+## 5. A card purchase
+
+A card is a ledger account (ADR-0020) with a negative floor: its balance is minus what the user owes. The merchant
+side is played by an admin through the simulator routes; each takes an `Idempotency-Key`, and the key derives the
+ledger id of the call (ADR-0006), so every step can be retried.
+
+```mermaid
+sequenceDiagram
+    actor A as Admin (merchant)
+    participant W as Wallet Service
+    participant L as Ledger Service
+    participant K as Kafka
+    participant P as Projection Service
+
+    A->>W: POST /admin/card-authorizations (cardId, merchantId, 80.00)
+    W->>W: card and merchant exist? (else 422 before the ledger)
+    W->>L: POST /ledger/accounts (merchants, once)
+    W->>L: POST /ledger/holds (holdId = derived)
+    L->>L: lock the card row, available >= 80.00, insert the hold. No entry, no event
+    L-->>W: 201
+    W-->>A: 201 {authorizationId, AUTHORIZED}
+
+    A->>W: POST /admin/card-authorizations/{id}/capture (80.00)
+    W->>L: POST /ledger/holds/{id}/capture (transactionId = derived)
+    L->>L: lock the card row, hold still active and unexpired, post CARD_CAPTURE (debit card, credit merchant), close the hold
+    L-->>W: 201 posting
+    L--)K: LEDGER_POSTED (outbox)
+    K--)P: card -80.00, merchant +80.00
+    W-->>A: 201 {transactionId, CAPTURED}
+
+    A->>W: POST /admin/card-captures/{transactionId}/refunds (30.00)
+    W->>L: POST /ledger/refunds (CARD_REFUND, linked to the capture)
+    L-->>W: 201
+    W-->>A: 201 {transactionId, REFUNDED}
+```
+
+- **Authorize** reserves credit and writes nothing to the ledger: a hold is a row in `holds` (ADR-0021). It is
+  refused with `INSUFFICIENT_CREDIT` when `available` is too small, or `DAILY_LIMIT_EXCEEDED`.
+- **Capture** is the first posting, so it is the first thing the projection sees. A hold that expired while the capture
+  waited for the lock is not captured (`HOLD_EXPIRED`); a capture above the hold is `CAPTURE_EXCEEDS_HOLD`. The
+  unused part of a partial capture is released.
+- **Void** closes the hold and posts nothing. **Refund** posts the reverse of part or all of a capture, and the
+  refunds of one capture never add up to more than it.
+- **Reading a card** (`GET /cards/{id}`) goes to the ledger, not the projection, so `owed`, `held` and `available`
+  are exact. The projection still keeps the card's and merchant's balances like any account's.
+- A key left `PENDING` by a crash is recovered from the ledger: `GET /ledger/holds/{id}` for an authorize or a void,
+  `GET /admin/ledger/transactions/{id}` for a capture or a refund. A ledger refusal is stored under the key and
+  replayed like a success.
+
+## 6. Reconciliation and rebuild
 
 The reconciliation job proves the system agrees with itself; the rebuild repairs a projection that does not. They
 never repair each other: detection and repair are deliberately separate, and the job holds only `SELECT` on the
@@ -161,6 +211,7 @@ sequenceDiagram
     L->>DB: 1. unbalanced or empty transactions in the window
     L->>DB: 2. projection vs ledger per wallet (10 s grace for in-flight entries)
     L->>DB: 3. ledger total and cached total are each exactly zero
+    L->>DB: 4. no account below its minimum; each captured hold has one matching capture
     L-->>Op: 200 with the report, clean true or false
     Note over L: drift logs at error level and increments ledger_reconciliation_drift_total
 
@@ -197,6 +248,8 @@ planned: `scripts/chaos.sh` (Milestone 7, Task 04) does not exist yet.
 | §9.8 | The same event is delivered twice | The second delivery is skipped (`seq <= last_seq`) | ADR-0017 | `TestConsumer_DuplicateDelivery_IsNoOp`, `TestEntrySequence/a rebuild during consumer lag…` |
 | §9.9 | Postgres is down | Wallet and Ledger return `503`. The consumer stops the affected partition at the failed event and retries it with a backoff until the database returns | Failure-stops-partition consumer loop | `TestConsumer_FailedApply_StopsThePartitionAndRetries`, `TestConsumer_FailedApply_OtherPartitionsKeepFlowing` |
 | §9.10 | Clock skew between services | Time-based decisions use Postgres `now()`: the `stale` comparison, reconciliation's grace window, `parked_at` | Database clock (SPEC §9.10) | `BalanceJdbcRepositoryIT` (staleness from the DB clock). Exception: `occurredAt` in the event is the Ledger's Go clock and feeds only the lag metric |
+| card | Authorization is retried, or two race on one card | A replay returns the original hold; the second of two racing authorizations waits for the card's row lock and sees the credit the first took | Hold keyed by the derived id, `HOLD_CONFLICT` on a different request, card row lock (ADR-0021) | `CardPaymentControllerIT.replay_returnsTheSameBytesAndCallsTheLedgerOnce`, ledger `TestAuthorizeReplayAndConflict`, `TestConcurrentAuthorizationsNeverExceedLimit` |
+| card | A hold expires while a capture waits for the lock | The capture is refused with `HOLD_EXPIRED`: expiry is read with `clock_timestamp()` after the lock is taken | ADR-0021 | Ledger `TestCaptureExpiringWhileWaitingForLock` |
 | §9.11 | Events for one wallet arrive out of order | Entries ahead of a gap are parked, then applied in order when it fills; a gap that never fills is reported | ADR-0017 | Projection `TestEntrySequence/out-of-order delivery…`; live check of 516 reordered events in Milestone 6 |
 
 A failure this design does not cover: a *permanent* apply failure for one event holds its partition until someone

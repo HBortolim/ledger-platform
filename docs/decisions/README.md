@@ -26,6 +26,12 @@ Four-digit numbers are used here; the headings of the first four ADRs predate th
 | [0015](0015-deposits-and-withdrawals-are-admin-only.md) | Deposits and withdrawals are admin-only | Accepted | M6 | Both external movements require an admin JWT; there is no owner-authorized withdrawal in v1. |
 | [0016](0016-projection-rebuild-through-the-wallet-service.md) | Projection rebuild goes through the Wallet Service | Accepted | M6 | The admin gate and audit row live in the Wallet Service, which proxies to an auth-free Projection Service route. |
 | [0017](0017-per-wallet-entry-sequence.md) | Per-wallet entry sequence for exactly-once projection | Accepted | M6 | The ledger numbers each account's entries; the projection applies `last_seq + 1`, skips old, parks ahead. |
+| [0018](0018-extend-this-repository.md) | v2 extends this repository | Accepted | v2 P1 | Cards and the rest of v2 grow in this repo, one phase and one PR per task, on the v1 ledger. |
+| [0019](0019-usd-replaces-brl.md) | USD replaces BRL | Accepted | v2 P1 | One currency, USD; the migration refuses to convert existing wallets. |
+| [0020](0020-platform-is-the-card-issuer.md) | The platform is the card issuer | Accepted | v2 P1 | A card is a ledger account; an admin-only simulator plays the merchant. |
+| [0021](0021-holds-in-their-own-table.md) | Holds live in their own table | Accepted | v2 P1 | A hold is a row, counted only while active and unexpired under the card lock; no entry until capture. |
+| [0022](0022-per-account-minimum-balance.md) | A minimum balance on every account | Accepted | v2 P1 | Each account carries its own floor, so the system account and cards need no special cases. Amends ADR-0008. |
+| [0023](0023-password-login-in-the-wallet-service.md) | Password login in the Wallet Service | Accepted | v2 P1 | `POST /auth/login` with Argon2id and seeded users; no external identity provider. |
 
 ADR-0007 was planned in Milestone 3 and not written until Milestone 7; the numbering is otherwise continuous.
 
