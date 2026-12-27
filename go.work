@@ -1,6 +1,7 @@
 go 1.26.0
 
 use (
+	./services/card-vault
 	./services/ledger-service
 	./services/projection-service
 	./tests/e2e

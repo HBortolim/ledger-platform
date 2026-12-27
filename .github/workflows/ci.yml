@@ -79,6 +79,24 @@ jobs:
         working-directory: services/projection-service
         run: go test ./...
 
+  card-vault:
+    name: Card Vault (Go)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/card-vault/go.mod
+          cache-dependency-path: services/card-vault/go.sum
+      - name: Lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: services/card-vault
+      - name: Test
+        working-directory: services/card-vault
+        run: go test ./...
+
   e2e-vet:
     name: E2E suite compiles (Go)
     runs-on: ubuntu-latest
