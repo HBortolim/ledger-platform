@@ -44,6 +44,18 @@ services:
       ledger-migrate:
         condition: service_completed_successfully
 
+  vault-migrate:
+    image: migrate/migrate:v4.20.1
+    volumes:
+      - ./services/card-vault/migrations:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://ledger:ledger@postgres:5432/ledger?sslmode=disable&x-migrations-table=vault_schema_migrations"
+      - "up"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   kafka:
     image: apache/kafka:3.9.1
     environment:
@@ -153,6 +165,32 @@ services:
         condition: service_healthy
       projection-migrate:
         condition: service_completed_successfully
+
+  # The only service that holds card numbers. Its own schema and database role (vault_app); the
+  # three keys below are DEV-ONLY values, committed on purpose. A real deployment injects its own.
+  card-vault:
+    build: ./services/card-vault
+    ports:
+      - "8083:8083"
+    environment:
+      DATABASE_URL: postgres://vault_app:vault_app@postgres:5432/ledger?sslmode=disable
+      JWT_PUBLIC_KEY_PATH: /keys/public.pem
+      VAULT_ENC_KEY: "XSv4ZJkooH6NamVbYafNGTUN3wAiMJuf3Zrekdjik6I="
+      VAULT_INDEX_KEY: "qLXTfPnptnA4Z891E+KT65PVxcIeWX1XugCbU0kMTe0="
+      VAULT_CVV_KEY: "2zy3v50/7A0Tiw8LCiFXQ/EiRyM9co3Xh5RxHlpXQsI="
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    volumes:
+      - ./keys:/keys:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vault-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   # Load generator. Behind a profile so `make up` never starts it; scripts/load.sh runs
   # it with `docker compose --profile load run`. Running k6 ON the compose network (not through the
