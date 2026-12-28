@@ -59,7 +59,7 @@ func main() {
 	cards := handler.NewCardHandler(service.NewCardService(repository.NewCardRepository(pool), cfg.Keys, log), log)
 	srv := &http.Server{
 		Addr:              cfg.AppPort,
-		Handler:           handler.NewRouter(pool, cards, verifier, log),
+		Handler:           handler.NewRouter(pool, cards, verifier, cfg.ServiceToken, log),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

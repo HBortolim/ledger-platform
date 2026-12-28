@@ -7,10 +7,14 @@ import (
 	"github.com/HBortolim/ledger-platform/services/card-vault/internal/vaultcrypto"
 )
 
+// The Wallet Service presents this secret on the vault's internal routes.
+const minServiceTokenLength = 32
+
 type Config struct {
 	DatabaseURL      string
 	JWTPublicKeyPath string
 	AppPort          string
+	ServiceToken     string
 	Keys             vaultcrypto.Keys
 }
 
@@ -28,9 +32,15 @@ func Load() (*Config, error) {
 	if port == "" {
 		port = "8083"
 	}
+	serviceToken := os.Getenv("VAULT_SERVICE_TOKEN")
+	if len(serviceToken) < minServiceTokenLength {
+		return nil, fmt.Errorf("VAULT_SERVICE_TOKEN must be at least %d characters", minServiceTokenLength)
+	}
 	keys, err := vaultcrypto.LoadKeys(os.Getenv)
 	if err != nil {
 		return nil, err
 	}
-	return &Config{DatabaseURL: dbURL, JWTPublicKeyPath: keyPath, AppPort: ":" + port, Keys: keys}, nil
+	return &Config{
+		DatabaseURL: dbURL, JWTPublicKeyPath: keyPath, AppPort: ":" + port, ServiceToken: serviceToken, Keys: keys,
+	}, nil
 }

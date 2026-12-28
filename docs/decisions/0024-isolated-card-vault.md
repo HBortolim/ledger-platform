@@ -34,7 +34,9 @@ never claims to be, PCI-DSS compliant, which needs an outside assessment.
   later rotation has somewhere to start; rotation itself is not built.
 - **Numbers are fake by construction.** Fixed prefix `999999`, valid Luhn digit. The vault never accepts
   any other prefix.
-- **Only two routes are meant for browsers** (reveal, tokenize). Issuing and redeeming are internal.
+- **Only two routes are meant for browsers** (reveal, tokenize). Issuing and redeeming are internal, and
+  need the `X-Service-Token` header, a shared secret (`VAULT_SERVICE_TOKEN`, at least 32 characters) compared
+  in constant time. Without it, anyone who reached the port could claim a user's one card slot.
   Reveal answers only the card's owner, only for the `user` role, and with `Cache-Control: no-store`.
 - **Nothing sensitive is logged.** The request logger records the method, the route template and the
   status. It never records a body, a query or a header. A test searches the log for the number, the CVV
@@ -60,5 +62,8 @@ never claims to be, PCI-DSS compliant, which needs an outside assessment.
   or external key manager.
 - The three keys are plain environment variables. The values committed in `docker-compose.yml` are for
   local development only.
-- Authentication between the Wallet Service and the vault is the private network, as for the Ledger
-  Service; the internal routes have no credentials of their own.
+- The service token is one shared secret in an environment variable, not mutual TLS: it proves the caller
+  knows the secret, not which machine it is. The Ledger Service has no such check; adding one is a separate
+  decision.
+- The database role passwords in the migrations (`vault_app`, like `ledger_app` before it) are development
+  defaults. A deployed environment must set its own with `ALTER ROLE` from a secret (phase 6).

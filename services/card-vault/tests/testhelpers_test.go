@@ -105,6 +105,8 @@ type env struct {
 	logs   *syncBuffer
 }
 
+const testServiceToken = "test-service-token-0123456789-abcdef"
+
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -163,7 +165,7 @@ func newEnv(t *testing.T, opts ...service.Option) *env {
 	logs := &syncBuffer{}
 	log := slog.New(slog.NewJSONHandler(logs, nil))
 	svc := service.NewCardService(repository.NewCardRepository(pool), keys, log, opts...)
-	router := handler.NewRouter(pool, handler.NewCardHandler(svc, log), verifier, log)
+	router := handler.NewRouter(pool, handler.NewCardHandler(svc, log), verifier, testServiceToken, log)
 
 	return &env{db: db, router: router, keys: keys, priv: priv, pubPEM: pubPEM, logs: logs}
 }
@@ -184,6 +186,10 @@ func (e *env) tokenWith(t *testing.T, userID uuid.UUID, role string, exp time.Ti
 }
 
 func (e *env) do(method, path, token string, body any) *httptest.ResponseRecorder {
+	return e.doWithHeaders(method, path, token, body, nil)
+}
+
+func (e *env) doWithHeaders(method, path, token string, body any, headers map[string]string) *httptest.ResponseRecorder {
 	var reader *bytes.Reader
 	if body != nil {
 		raw, _ := json.Marshal(body)
@@ -195,6 +201,9 @@ func (e *env) do(method, path, token string, body any) *httptest.ResponseRecorde
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 	rec := httptest.NewRecorder()
 	e.router.ServeHTTP(rec, req)
@@ -217,7 +226,9 @@ type revealed struct {
 
 func (e *env) issue(t *testing.T, cardID, ownerID uuid.UUID) (int, issued) {
 	t.Helper()
-	rec := e.do(http.MethodPost, "/vault/cards", "", map[string]string{"cardId": cardID.String(), "ownerId": ownerID.String()})
+	rec := e.doWithHeaders(http.MethodPost, "/vault/cards", "",
+		map[string]string{"cardId": cardID.String(), "ownerId": ownerID.String()},
+		map[string]string{handler.ServiceTokenHeader: testServiceToken})
 	var out issued
 	if rec.Code == http.StatusOK || rec.Code == http.StatusCreated {
 		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {

@@ -14,7 +14,7 @@ import (
 
 // NewRouter builds the vault's routes. Gin's own logger is not used: requestLog writes the method,
 // the route template and the status, and never the body, the query or the Authorization header.
-func NewRouter(pool *pgxpool.Pool, cards *CardHandler, verifier *auth.Verifier, log *slog.Logger) *gin.Engine {
+func NewRouter(pool *pgxpool.Pool, cards *CardHandler, verifier *auth.Verifier, serviceToken string, log *slog.Logger) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery(), requestLog(log))
@@ -27,8 +27,8 @@ func NewRouter(pool *pgxpool.Pool, cards *CardHandler, verifier *auth.Verifier, 
 	traced := r.Group("", otelgin.Middleware("card-vault"))
 	vault := traced.Group("/vault")
 	{
-		// Internal: the Wallet Service on the private network. Never routed to the public.
-		vault.POST("/cards", cards.Issue)
+		// Internal: the Wallet Service, with the shared service token. Never routed to the public.
+		vault.POST("/cards", RequireService(serviceToken), cards.Issue)
 		// Browser-reachable: the owner reveals their own card.
 		vault.GET("/cards/:cardId/reveal", Authenticate(verifier), RequireUser(), cards.Reveal)
 	}

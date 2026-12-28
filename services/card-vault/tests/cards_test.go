@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/HBortolim/ledger-platform/services/card-vault/internal/cardnum"
+	"github.com/HBortolim/ledger-platform/services/card-vault/internal/handler"
 	"github.com/HBortolim/ledger-platform/services/card-vault/internal/service"
 )
 
@@ -50,7 +51,8 @@ func TestIssueRejectsMalformedBody(t *testing.T) {
 		"zero uuids": map[string]string{"cardId": uuid.Nil.String(), "ownerId": uuid.Nil.String()},
 		"empty":      map[string]string{},
 	} {
-		if rec := e.do(http.MethodPost, "/vault/cards", "", body); rec.Code != http.StatusBadRequest {
+		rec := e.doWithHeaders(http.MethodPost, "/vault/cards", "", body, map[string]string{handler.ServiceTokenHeader: testServiceToken})
+		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want 400", name, rec.Code)
 		}
 	}
@@ -186,5 +188,28 @@ func TestHealthRoutes(t *testing.T) {
 		if rec := e.do(http.MethodGet, path, "", nil); rec.Code != http.StatusOK {
 			t.Errorf("%s = %d, want 200", path, rec.Code)
 		}
+	}
+}
+
+// Issuing is for the Wallet Service only. Without the shared secret nobody can claim an owner id
+// (one card per owner) or fill the table.
+func TestIssueRequiresServiceToken(t *testing.T) {
+	e := newEnv(t)
+	body := map[string]string{"cardId": uuid.NewString(), "ownerId": uuid.NewString()}
+
+	cases := map[string]map[string]string{
+		"no header":    nil,
+		"wrong secret": {handler.ServiceTokenHeader: "wrong-secret-wrong-secret-wrong-secret"},
+		"empty secret": {handler.ServiceTokenHeader: ""},
+		"user jwt":     {"Authorization": "Bearer " + e.token(t, uuid.New(), "admin")},
+	}
+	for name, headers := range cases {
+		if rec := e.doWithHeaders(http.MethodPost, "/vault/cards", "", body, headers); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s: status = %d, want 401", name, rec.Code)
+		}
+	}
+	if rec := e.doWithHeaders(http.MethodPost, "/vault/cards", "", body,
+		map[string]string{handler.ServiceTokenHeader: testServiceToken}); rec.Code != http.StatusCreated {
+		t.Errorf("with the secret: status = %d, want 201", rec.Code)
 	}
 }

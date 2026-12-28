@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -51,6 +53,23 @@ func Authenticate(verifier *auth.Verifier) gin.HandlerFunc {
 			return
 		}
 		c.Set(claimsKey, claims)
+		c.Next()
+	}
+}
+
+// ServiceTokenHeader carries the shared secret of the Wallet Service on the internal routes.
+const ServiceTokenHeader = "X-Service-Token"
+
+// RequireService guards the internal routes: only a caller that holds the shared secret (the Wallet
+// Service) may issue a card. The comparison takes the same time whatever the guess.
+func RequireService(token string) gin.HandlerFunc {
+	want := sha256.Sum256([]byte(token))
+	return func(c *gin.Context) {
+		got := sha256.Sum256([]byte(c.GetHeader(ServiceTokenHeader)))
+		if subtle.ConstantTimeCompare(want[:], got[:]) != 1 {
+			fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "missing or invalid service token")
+			return
+		}
 		c.Next()
 	}
 }

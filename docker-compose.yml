@@ -178,9 +178,11 @@ services:
       VAULT_ENC_KEY: "XSv4ZJkooH6NamVbYafNGTUN3wAiMJuf3Zrekdjik6I="
       VAULT_INDEX_KEY: "qLXTfPnptnA4Z891E+KT65PVxcIeWX1XugCbU0kMTe0="
       VAULT_CVV_KEY: "2zy3v50/7A0Tiw8LCiFXQ/EiRyM9co3Xh5RxHlpXQsI="
+      VAULT_SERVICE_TOKEN: "dev-only-service-token-change-me-0123456789"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
     volumes:
-      - ./keys:/keys:ro
+      # The vault verifies tokens; it must never see the private key.
+      - ./keys/public.pem:/keys/public.pem:ro
     depends_on:
       postgres:
         condition: service_healthy
