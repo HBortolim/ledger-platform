@@ -32,6 +32,7 @@ Four-digit numbers are used here; the headings of the first four ADRs predate th
 | [0021](0021-holds-in-their-own-table.md) | Holds live in their own table | Accepted | v2 P1 | A hold is a row, counted only while active and unexpired under the card lock; no entry until capture. |
 | [0022](0022-per-account-minimum-balance.md) | A minimum balance on every account | Accepted | v2 P1 | Each account carries its own floor, so the system account and cards need no special cases. Amends ADR-0008. |
 | [0023](0023-password-login-in-the-wallet-service.md) | Password login in the Wallet Service | Accepted | v2 P1 | `POST /auth/login` with Argon2id and seeded users; no external identity provider. |
+| [0024](0024-isolated-card-vault.md) | Isolated card vault, derived CVV | Accepted | v2 P2 | Card numbers exist only in `vault_db`, encrypted and found by a keyed hash; the CVV is derived, never stored. |
 
 ADR-0007 was planned in Milestone 3 and not written until Milestone 7; the numbering is otherwise continuous.
 
